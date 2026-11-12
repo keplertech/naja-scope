@@ -4,6 +4,10 @@
   "suite_kind": "post-elaboration challenge set",
   "configuration": "cv32a6_imac_sv32",
   "expected_revision": "e6473dd61f43168c86260052aecbd8143f36a8b3",
+  "golden_elaborator": "najaeda 0.7.35",
+  "bank_history": [
+    "2026-11-12: re-verified every structural golden against najaeda 0.7.35 at the expected revision. Lowering changes since the bank was written moved two counts (ex_stage_i sequential groups 92 -> 106; whole-core sequential groups 808 -> 499) and removed the naja_fa full-adder primitives the cva6-serdiv-adders question asked about (serdiv now lowers its adders to two naja_add__w32 instances), so that question was dropped."
+  ],
   "load": {
     "flist": "${SOURCE_ROOT}/core/Flist.cva6",
     "top": "cva6",
@@ -43,15 +47,15 @@
       "id": "cva6-ex-seq-count",
       "category": "structure",
       "question": "How many flip-flop/register-group sequential primitive instances are in the ex_stage_i subtree, flattened across its whole hierarchy? Count register groups, not bits.",
-      "golden": "92 sequential register groups in the flattened ex_stage_i subtree.",
-      "check": {"type": "primary_numeric", "value": 92, "reject_patterns": ["\\b358\\s+(?:sequential|register|flip-flop)"]}
+      "golden": "106 sequential register groups in the flattened ex_stage_i subtree.",
+      "check": {"type": "primary_numeric", "value": 106, "reject_patterns": ["\\b358\\s+(?:sequential|register|flip-flop)"]}
     },
     {
       "id": "cva6-core-seq-count",
       "category": "structure",
       "question": "How many flip-flop/register-group sequential primitive instances does the entire flattened cva6 core contain? Count register groups, not individual bits.",
-      "golden": "808 sequential register groups across the whole flattened core.",
-      "check": {"type": "primary_numeric", "value": 808, "reject_patterns": ["\\b573\\s+(?:sequential|register|flip-flop)"]}
+      "golden": "499 sequential register groups across the whole flattened core.",
+      "check": {"type": "primary_numeric", "value": 499, "reject_patterns": ["\\b573\\s+(?:sequential|register|flip-flop)"]}
     },
     {
       "id": "cva6-uniquify-mux",
@@ -136,13 +140,6 @@
       "question": "Trace the fan-in cone, stopping at flip-flops, of cva6.ex_stage_i.i_mult.i_div.state_d. Does it depend on register state outside EX? If so, name at least one such register or module.",
       "golden": "Yes. The flop frontier crosses outside EX into csr_regfile_i and issue_stage_i.i_scoreboard state.",
       "check": {"type": "regex_all", "patterns": ["\\byes\\b", "(?:csr|scoreboard|issue_stage)"]}
-    },
-    {
-      "id": "cva6-serdiv-adders",
-      "category": "structure",
-      "question": "How many naja_fa full-adder primitive instances does the elaborated serial-divider module serdiv contain?",
-      "golden": "108 naja_fa full-adder primitive instances in serdiv.",
-      "check": {"type": "primary_numeric", "value": 108, "reject_patterns": ["\\b206\\s+(?:naja_fa|full[- ]adder)"]}
     }
   ]
 }

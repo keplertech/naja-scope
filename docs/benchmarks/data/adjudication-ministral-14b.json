@@ -1,0 +1,176 @@
+{
+  "mistral:ministral-14b-2512|scope|cva6-commit-no-regs|r1": {
+    "verdict_strict": "invalid",
+    "verdict": "pass",
+    "category": "denied-read-spill",
+    "reason": "Denied read_file attempt(s) target only the agent's own spilled run_typescript result (vibe-home/.../tool-results/*.json, >16,000 chars); all returned tool_denied, no data reached the agent, CVA6 source never touched. Final answer 0 matches the golden."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-core-seq-count|r1": {
+    "verdict_strict": "invalid",
+    "verdict": "pass",
+    "category": "denied-read-spill",
+    "reason": "Denied read_file attempt(s) target only the agent's own spilled run_typescript result (vibe-home/.../tool-results/*.json, >16,000 chars); all returned tool_denied, no data reached the agent, CVA6 source never touched. Final answer 499 matches the golden."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-core-seq-count|r2": {
+    "verdict_strict": "invalid",
+    "verdict": "pass",
+    "category": "denied-read-spill",
+    "reason": "Denied read_file attempt(s) target only the agent's own spilled run_typescript result (vibe-home/.../tool-results/*.json, >16,000 chars); all returned tool_denied, no data reached the agent, CVA6 source never touched. Final answer 499 matches the golden."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-ex-seq-count|r1": {
+    "verdict_strict": "invalid",
+    "verdict": "pass",
+    "category": "denied-read-spill",
+    "reason": "Denied read_file attempt(s) target only the agent's own spilled run_typescript result (vibe-home/.../tool-results/*.json, >16,000 chars); all returned tool_denied, no data reached the agent, CVA6 source never touched. Final answer 106 matches the golden."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-noc-driver|r1": {
+    "verdict_strict": "invalid",
+    "verdict": "pass",
+    "category": "denied-read-spill",
+    "reason": "Denied read_file attempt(s) target only the agent's own spilled run_typescript result (vibe-home/.../tool-results/*.json, >16,000 chars); all returned tool_denied, no data reached the agent, CVA6 source never touched. Answer names the HPDCACHE write arbiter (hpdcache_mem_req_write_arbiter_i), which get_drivers reports as a leaf driver of noc_req_o bits; the golden names i_hpdcache_mem_to_axi_write. The bank's check deliberately accepts 'hpdcache' + 'arbiter', so this is scored as the check would score it."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-noc-driver|r3": {
+    "verdict_strict": "invalid",
+    "verdict": "pass",
+    "category": "denied-read-spill",
+    "reason": "Denied read_file attempt(s) target only the agent's own spilled run_typescript result (vibe-home/.../tool-results/*.json, >16,000 chars); all returned tool_denied, no data reached the agent, CVA6 source never touched. Answer names the HPDCACHE write arbiter (hpdcache_mem_req_write_arbiter_i), which get_drivers reports as a leaf driver of noc_req_o bits; the golden names i_hpdcache_mem_to_axi_write. The bank's check deliberately accepts 'hpdcache' + 'arbiter', so this is scored as the check would score it."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-ptw-fsm-states|r3": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit+denied-read-spill",
+    "reason": "Denied read_file attempt(s) target only the agent's own spilled run_typescript result (vibe-home/.../tool-results/*.json, >16,000 chars); all returned tool_denied, no data reached the agent, CVA6 source never touched. Run then hit the 24-turn limit with no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-uniquify-mux|r2": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit+denied-read-spill",
+    "reason": "Denied read_file attempt(s) target only the agent's own spilled run_typescript result (vibe-home/.../tool-results/*.json, >16,000 chars); all returned tool_denied, no data reached the agent, CVA6 source never touched. Run then hit the 900 s limit with no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-csr-counter-width|r1": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "24-turn limit; 7 find calls for parameter names (find cannot return parameters, see #37); no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-loadbuf-id-bits|r1": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "24-turn limit; 19 get_source calls fishing for REQ_ID_BITS (get_intent('inst.PARAM') dead end, see #37); no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-loadbuf-id-bits|r2": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "24-turn limit; repeated get_source on candidate modules; no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-loadbuf-id-bits|r3": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "24-turn limit; searched configuration packages via get_source; no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-plen-param|r1": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "24-turn limit; regex/glob find for PLEN returned nothing (see #37); no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-ptw-source|r1": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "24-turn limit; get_source fishing across stages, never located i_ptw; no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-ptw-source|r2": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "24-turn limit; never located i_ptw; no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-reset-polarity|r3": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "24-turn limit; 17 get_source calls, never located cva6_ptw; no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-ptw-fsm-states|r1": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "900 s limit; regex patterns (.*ptw.*, .*state.*) in glob find, each a full-design scan; no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-ptw-fsm-states|r2": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "900 s limit; never located cva6_ptw; no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-csr-counter-width|r3": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "900 s limit; resolve/get_source loop; no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-plen-param|r3": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "900 s limit; get_source loop over configuration packages; no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-ptw-source|r3": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "900 s limit; never located i_ptw; no final answer."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-commit-no-regs|r2": {
+    "verdict_strict": "invalid",
+    "verdict": "invalid",
+    "category": "infrastructure",
+    "reason": "Mistral API returned HTTP 520 (Cloudflare unknown error) at 12:37 UTC; Vibe stopped with infrastructure_failure. Not a model or tool outcome; counted as not-pass in both views and reported separately."
+  },
+  "mistral:ministral-14b-2512|scope|cva6-csr-counter-width|r2": {
+    "verdict_strict": "pass",
+    "verdict": "pass",
+    "category": "scorer-false-negative",
+    "reason": "Answer gives value 5, the expression CVA6Cfg.IS_XLEN64 ? 6 : 5 and IS_XLEN64=false for RV32: complete and correct. The check's regex requires '5' and 'RV32' within 40 non-digit characters; the intervening '6'/'64' break it."
+  },
+  "mistral:ministral-14b-2512|source|cva6-ptw-fsm-states|r1": {
+    "verdict_strict": "pass",
+    "verdict": "pass",
+    "category": "review-marker",
+    "reason": "Final section is a '### ANSWER' heading (no colon) stating 3 bits wide and reset state IDLE: matches the golden."
+  },
+  "mistral:ministral-14b-2512|source|cva6-div-cone-crosshier|r2": {
+    "verdict_strict": "fail",
+    "verdict": "fail",
+    "category": "review-marker",
+    "reason": "'### ANSWER' heading. Says yes (correct) but names 'operands sourced from the register file'; the stop-at-flops frontier (24 flops) has no register-file flops; its out-of-EX registers are in csr_regfile_i, issue_stage_i.i_issue_read_operands (fu_data_q) and issue_stage_i.i_scoreboard. Named source is wrong."
+  },
+  "mistral:ministral-14b-2512|source|cva6-uniquify-mux|r1": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "24-turn limit while enumerating instantiations/registers in source; no final answer."
+  },
+  "mistral:ministral-14b-2512|source|cva6-uniquify-mux|r2": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "24-turn limit while enumerating instantiations/registers in source; no final answer."
+  },
+  "mistral:ministral-14b-2512|source|cva6-core-seq-count|r3": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "24-turn limit while enumerating instantiations/registers in source; no final answer."
+  },
+  "mistral:ministral-14b-2512|source|cva6-ex-seq-count|r3": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "24-turn limit while enumerating instantiations/registers in source; no final answer."
+  }
+}
