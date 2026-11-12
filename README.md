@@ -170,6 +170,55 @@ HTTPS MCP URL, which `--transport streamable-http` provides.)
 
 ---
 
+## Run with open-weights models
+
+naja-scope works with [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli/configuration)
+and open-weights models, either through the Mistral API or on your own
+machine with llama.cpp. Register the server once:
+
+```sh
+vibe mcp add naja-scope --transport stdio --command uvx --arg naja-scope
+```
+
+Then add model presets to `~/.vibe/config.toml`:
+
+```toml
+enable_telemetry = false        # global in Vibe; applies to both presets
+enable_update_checks = false
+
+# Ministral 3 14B (Apache 2.0) through the Mistral API; key in MISTRAL_API_KEY
+[[providers]]
+name = "mistral"
+api_base = "https://api.mistral.ai/v1"
+api_key_env_var = "MISTRAL_API_KEY"
+backend = "mistral"
+
+[[models]]
+name = "ministral-14b-2512"
+provider = "mistral"
+alias = "ministral-14b"
+
+# The same weights on a local llama.cpp server:
+#   llama-server -m Ministral-3-14B-Instruct-2512-Q4_K_M.gguf --jinja \
+#     -c 16384 -fa on -ctk q8_0 -ctv q8_0 --host 127.0.0.1 --port 8080
+[[providers]]
+name = "llamacpp"
+api_base = "http://127.0.0.1:8080/v1"
+api_key_env_var = ""
+backend = "generic"
+
+[[models]]
+name = "ministral-14b-local"
+provider = "llamacpp"
+alias = "ministral-14b-local"
+```
+
+Pick one with `vibe --model ministral-14b` or `vibe --model ministral-14b-local`.
+Results and an offline check on a 16 GB laptop:
+[docs/benchmarks/local-ministral.md](docs/benchmarks/local-ministral.md).
+
+---
+
 ## Gate-level designs
 
 Already synthesized? Load the structural Verilog netlist together with the

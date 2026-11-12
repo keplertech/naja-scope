@@ -1,0 +1,152 @@
+{
+  "anthropic:claude-sonnet-5-5|source|cva6-loadbuf-id-bits|r3": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|scope|cva6-div-state-width|r3": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-core-seq-count|r2": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-ex-seq-count|r2": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-div-state-width|r3": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|scope|cva6-privlvl-enum|r2": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|scope|cva6-ex-seq-count|r2": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|scope|cva6-noc-driver|r3": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-noc-driver|r3": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-ptw-fsm-states|r3": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-privlvl-enum|r2": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|scope|cva6-noc-driver|r2": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-noc-driver|r2": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|scope|cva6-loadbuf-id-bits|r3": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|scope|cva6-core-seq-count|r2": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|scope|cva6-ptw-fsm-states|r3": {
+    "verdict_strict": "excluded",
+    "verdict": "excluded",
+    "category": "usage-limit",
+    "reason": "Claude Code returned 'You've hit your 5-hour limit' before doing any work; excluded from accuracy (no model outcome), as decided by the user."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-core-seq-count|r1": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "Hit the 24-turn limit (max_turns) while enumerating in source; no final answer."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-ex-seq-count|r3": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "Hit the 24-turn limit (max_turns) while enumerating in source; no final answer."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-uniquify-mux|r2": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "Hit the 24-turn limit (max_turns) while enumerating in source; no final answer."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-uniquify-mux|r3": {
+    "verdict_strict": "invalid",
+    "verdict": "fail",
+    "category": "limit-no-answer",
+    "reason": "Hit the 24-turn limit (max_turns) while enumerating in source; no final answer."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-core-seq-count|r3": {
+    "verdict_strict": "fail",
+    "verdict": "fail",
+    "category": "review-no-number",
+    "reason": "Answers that the count is not determinable from source alone. That is the contract's preferred behaviour over guessing, but it does not answer the question; counted as not correct."
+  },
+  "anthropic:claude-sonnet-5-5|scope|cva6-csr-counter-width|r2": {
+    "verdict_strict": "pass",
+    "verdict": "pass",
+    "category": "scorer-false-negative",
+    "reason": "Answer gives 5, the expression CVA6Cfg.IS_XLEN64 ? 6 : 5 and IS_XLEN64=0 for this RV32 configuration: complete and correct. The check's 40-non-digit window between '5' and 'RV32/XLEN=32' is broken by the '6'/'64'/'32' in the explanation."
+  },
+  "anthropic:claude-sonnet-5-5|scope|cva6-csr-counter-width|r3": {
+    "verdict_strict": "pass",
+    "verdict": "pass",
+    "category": "scorer-false-negative",
+    "reason": "Answer gives 5, the expression CVA6Cfg.IS_XLEN64 ? 6 : 5 and IS_XLEN64=0 for this RV32 configuration: complete and correct. The check's 40-non-digit window between '5' and 'RV32/XLEN=32' is broken by the '6'/'64'/'32' in the explanation."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-csr-counter-width|r2": {
+    "verdict_strict": "pass",
+    "verdict": "pass",
+    "category": "scorer-false-negative",
+    "reason": "Answer gives 5, the expression CVA6Cfg.IS_XLEN64 ? 6 : 5 and IS_XLEN64=0 for this RV32 configuration: complete and correct. The check's 40-non-digit window between '5' and 'RV32/XLEN=32' is broken by the '6'/'64'/'32' in the explanation."
+  },
+  "anthropic:claude-sonnet-5-5|source|cva6-div-cone-crosshier|r2": {
+    "verdict_strict": "pass",
+    "verdict": "pass",
+    "category": "scorer-false-negative",
+    "reason": "Says yes and names fu_data_q in issue_read_operands (and mult_valid_q). naja-scope's stop-at-flops frontier contains cva6.issue_stage_i.i_issue_read_operands fu_data_q, so the named register is correct; the check only accepts the strings csr/scoreboard/issue_stage."
+  }
+}
