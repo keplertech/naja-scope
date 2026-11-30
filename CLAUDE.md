@@ -218,3 +218,13 @@ Published 0.4.0 with najaeda 0.8.4 passes all 205 non-CVA6 tests, including
 viewer/websocket and SVG/PNG export integration, without integration changes.
 The earlier 208-test run used schematic 0.3.0; CVA6 was not repeated for
 this optional dependency update.
+
+CORE-V-MCU's separate CI demo required new reviewed 0.8.4 goldens: 303,040
+leaves, 6,588 sequential instances, 320 model variants and 1,724 clock
+equipotential endpoints. Same-source raw comparison against 0.7.35 confirms
+unchanged base-module multiplicities and the 12 blackboxes. Mixed-reset/load
+grouping changes instance counts; 65 formerly omitted unreset GPIO bits
+(`r_gpio_out` and `PRDATA`) are now preserved. Every one of the 19 extra clock
+endpoints is accounted for. The demo additionally checks 28,246 register bits,
+zero unknown-register instances, 25 memories and 6,176 memory bits, and its
+complete wrapper passes. See the same validation record for the comparison.

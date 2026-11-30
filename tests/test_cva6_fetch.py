@@ -2,6 +2,7 @@
 """Existing checkouts must never be patched or switched by demo setup."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
 
 
@@ -19,16 +20,23 @@ def test_existing_checkout_requires_upstream_preparation(tmp_path):
                     "fixture", "--allow-empty"], check=True)
     subprocess.run(["git", "init", "-q", str(hpd)], check=True)
     source = hpd / "request.sv"
-    source.write_text("old\n")
+    source.write_bytes(b"old\n")
     patch = repo / "verif/patches/hpdcache-bufferable-attribute.patch"
     patch.parent.mkdir(parents=True)
-    patch.write_text("diff --git a/request.sv b/request.sv\n"
-                     "--- a/request.sv\n+++ b/request.sv\n"
-                     "@@ -1 +1 @@\n-old\n+new\n")
+    patch.write_bytes(b"diff --git a/request.sv b/request.sv\n"
+                      b"--- a/request.sv\n+++ b/request.sv\n"
+                      b"@@ -1 +1 @@\n-old\n+new\n")
     env = {k: v for k, v in os.environ.items()
            if k not in {"TARGET_CFG", "CVA6_REF", "CVA6_TOP", "HPDCACHE_DIR"}}
-    env["CVA6_REPO_DIR"] = str(repo)
-    command = ["bash", "-c", 'set -eu; source "$1"', "bash", str(FETCH)]
+    env["CVA6_REPO_DIR"] = repo.as_posix()
+    bash = "bash"
+    if os.name == "nt":
+        # Windows' bash.exe can be a WSL launcher without an installed distro.
+        # Use the shell shipped with the Git installation used by this test.
+        git = Path(shutil.which("git")).resolve()
+        bash = next(str(parent / "bin/bash.exe") for parent in git.parents
+                    if (parent / "bin/bash.exe").is_file())
+    command = [bash, "-c", 'set -eu; source "$1"', "bash", FETCH.as_posix()]
     revision = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"])
     result = subprocess.run(command, env=env, capture_output=True, text=True)
     assert result.returncode != 0

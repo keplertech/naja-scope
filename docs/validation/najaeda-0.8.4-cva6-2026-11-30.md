@@ -130,7 +130,75 @@ conflicts among unrelated Sphinx/docutils, scipy/numpy and fastapi/ASGI
 packages. This change only upgraded najaeda, which has no Python package
 dependencies; those unrelated packages were left untouched.
 
-## Known limits
+## CORE-V-MCU CI follow-up
+
+The [first PR run](https://github.com/keplertech/naja-scope/actions/runs/46451934597/job/141964498573)
+failed an obsolete CORE-V-MCU leaf-count assertion. This is separate from
+the schematic extra. The original local suite does not execute this external
+SoC demo; it is a separate workflow.
+
+An isolated copy of the pinned source
+`4608714d3f6c2a2e67141b03a7aeb24ccdb3f73d` and its prepared FuseSoC tree
+was compared with published 0.7.35 and 0.8.4 wheels on CPython 3.11 through
+the raw `naja` API. No RTL was edited. Both versions reproduce their CI
+counts exactly:
+
+| Check | 0.7.35 | 0.8.4 |
+| --- | ---: | ---: |
+| Flattened leaves | 303,257 | 303,040 |
+| Sequential instances | 6,501 | 6,588 |
+| Reachable module variants | 320 | 320 |
+| Undelivered blackbox models | 12 | 12 |
+| Selected CDC clock equipotential endpoints | 1,705 | 1,724 |
+
+Specialization names changed (`__elabN` versus parameter/hash suffixes), but
+hierarchical module multiplicities grouped by base name and the complete
+blackbox set are unchanged. Primitive histograms show reset splitting,
+sampled asynchronous-load cells, wider combined registers, and reduced
+OR/replay logic. These correspond to upstream
+[mixed-reset lowering #532](https://github.com/najaeda/naja/pull/532),
+[unreset register preservation #569](https://github.com/najaeda/naja/pull/569),
+and [sampled asynchronous-load flops #574](https://github.com/najaeda/naja/pull/574).
+
+The only increase in sequential primitive widths grouped by owner module
+is **65 bits in `apb_gpiov2`**. Raw output-net inspection identifies the
+newly retained `r_gpio_out` (33 bits) and `PRDATA` (32 bits), which the RTL
+updates without assigning them in the multi-target reset branch. Thus the
+change includes corrected register preservation, not just renamed cells.
+The demo now also pins native storage totals: 28,246 modeled register bits,
+zero unknown-register instances, 25 memory instances and 6,176 memory bits.
+
+The same CDC instance path still reaches the system clock. Full raw
+equipotential endpoint comparison accounts for all **19** added endpoints:
+
+| Owner | Endpoint delta | Lowering change |
+| --- | ---: | --- |
+| AXI AR/AW `id_queue` instances | +2 | Mixed-reset split |
+| APB GPIO | +2 | Retained 33-bit and 32-bit registers |
+| eFPGA `fcbclp` | +1 | Reset/load grouping |
+| eFPGA `fcbpmu` | +1 | Reset/load grouping |
+| eFPGA `qf_rw_INST_04` | +7 | 8-bit mixed-reset register split |
+| eFPGA `qf_rw_INST_06` | +1 | 8-bit mixed-reset register split |
+| eFPGA `qf_rw_INST_3b` | +5 | 6-bit mixed-reset register split |
+
+Other owner endpoint totals are unchanged. The demo retains exact counts,
+model/hierarchy and blackbox assertions, and uses the reviewed 1,724 clock
+endpoint golden. This structural comparison does not claim HDL equivalence.
+
+The Windows unit job also exposed a shell-selection bug in the new fetch
+test: native Python resolved `bash` to the Windows WSL launcher, which has
+no installed distribution on the runner. The test now finds Git Bash from
+the Git executable's installation, uses POSIX-form path arguments, and
+writes patch/source fixtures with explicit LF bytes. Git attributes retain
+LF line endings for checked-out shell scripts. The test is still exercised
+on Windows rather than skipped.
+
+The final CORE-V-MCU shell-wrapper tour passes with every updated exact
+assertion, including storage totals and the CDC frontier. All 205 non-CVA6
+tests pass with naja-schematic 0.4.0 after the fetch-test fix. Windows runtime
+verification is delegated to the updated PR CI job.
+
+## Remaining engine limits
 
 `fpga_linux_cv32a6` was also tried, with the same pinned dependencies and
 upstream preparation. It fails with six unsupported elements: FPGA RAM

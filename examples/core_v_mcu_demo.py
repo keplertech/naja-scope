@@ -84,15 +84,21 @@ def main():
     stats = api.get_stats()
     print(f"  flattened leaf gates    : {stats['flat_leaves']:,}")
     print(f"  sequential instances    : {stats['flat_sequential']:,}")
+    print(f"  modeled register bits   : {stats['flat_register_bits']:,}")
     print(f"  distinct model variants : {stats['total_models']}")
-    # Revalidated with published najaeda 0.7.34: 303,257 leaves
-    # (285,546 with 0.7.33). Same-source raw enumeration confirms changed
-    # OR/mux lowering, with all module names, hierarchical multiplicities,
-    # per-module sequential counts, blackboxes and CDC endpoints preserved.
+    # Revalidated against the same sources with published najaeda 0.8.4:
+    # mixed-reset splitting, asynchronous-load cells and replay optimizations
+    # change primitive counts. The engine also preserves 65 formerly omitted
+    # unreset GPIO bits (PRDATA and r_gpio_out). Module multiplicities and the
+    # blackbox set are unchanged. See the 2026-11-30 validation record.
     # Word-wide native cells count as one instance, not as individual RTL bits.
-    assert stats["flat_leaves"] == 303_257, "elaborated leaf count drifted"
-    assert stats["flat_sequential"] == 6_501, "sequential instance count drifted"
+    assert stats["flat_leaves"] == 303_040, "elaborated leaf count drifted"
+    assert stats["flat_sequential"] == 6_588, "sequential instance count drifted"
     assert stats["total_models"] == 320, "elaborated model count drifted"
+    assert stats["flat_register_bits"] == 28_246, "register state count drifted"
+    assert stats["flat_register_bits_unknown_instances"] == 0
+    assert stats["flat_memory_instances"] == 25
+    assert stats["flat_memory_bits"] == 6_176
 
     banner('Q: "Which modules resolve as blackboxes (undelivered hard '
            'macros), with allow_unknown_designs=True?"')
@@ -122,9 +128,10 @@ def main():
         print(f"    - {model}: {n}")
     # TraverseAssigns crosses lowered assign glue, exposing the full set of
     # meaningful endpoints on this clock network.
-    # The same pin reaches 1,705 endpoints with najaeda 0.7.27's lowering
-    # (1,635 with 0.7.25); the hierarchy path and blackbox set are unchanged.
-    assert loads["equipotential_size"] == 1705, (
+    # Raw same-source comparison against 0.7.35 accounts for all 19 added
+    # endpoints: mixed-reset splitting, sampled-load cells, and the two
+    # newly retained GPIO registers. The hierarchy path is unchanged.
+    assert loads["equipotential_size"] == 1724, (
         "clock net fan-out drifted -- re-check the CDC instance path above")
 
     print("\nDone. A handful of small, exact calls answered structural, "
