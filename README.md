@@ -56,7 +56,7 @@ turns your design into something an agent can *navigate*:
   parameter formulas that normally vanish when a design is elaborated.
 
 Requires **najaeda 0.8.4 or newer**. See the
-[0.2.0 release notes](https://github.com/keplertech/naja-scope/blob/main/docs/releases/0.2.0.md)
+[0.2.1 release notes](https://github.com/keplertech/naja-scope/blob/main/docs/releases/0.2.1.md)
 for test results and snapshot migration requirements.
 
 Works on **RTL and gate-level netlists** alike: load elaborated SystemVerilog
