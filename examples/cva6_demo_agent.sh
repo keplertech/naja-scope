@@ -38,12 +38,14 @@ cat > "$MCP_CONFIG" <<JSON
 JSON
 
 PROMPT="Use the naja-scope MCP tools ONLY (no file reading). \
-1) Call load_systemverilog with flist='$FLIST' and top='cva6' ($TARGET_CFG; \
+1) Call load_systemverilog with flist='$FLIST' and top='$CVA6_TOP' ($TARGET_CFG; \
 first load takes under a minute). \
-2) Call get_hierarchy and list the real submodules (ignore assign glue). \
-3) Call get_drivers on cva6.ex_stage_i.i_mult.i_div.state_q and report the driver. \
-4) Call trace_cone(path=['cva6','ex_stage_i','i_mult','i_div','state_d'], direction='fanin') \
-and report whether the frontier reaches registers outside the EX stage, naming \
+2) Call get_hierarchy and list the real submodules (ignore assign glue). On current \
+CVA6, descend by model through cva6_top, cva6, and cva6_pipeline; retain the returned \
+instance paths including generated names. On legacy releases the pipeline is the top. \
+3) Below that pipeline, call get_drivers on ex_stage_i.i_mult.i_div.state_q. \
+4) Call trace_cone on the sibling state_d net with direction='fanin' and max_frontier=200, \
+and compare frontier paths with the full EX-stage path to find registers outside it, naming \
 one such register or module. \
 End with a single line 'ANSWER: ...'."
 

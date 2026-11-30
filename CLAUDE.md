@@ -175,3 +175,40 @@ Naja-scope 0.1.24 requires 0.7.35 and exposes native model content hashing;
 timing/reset APIs were assessed but are not exposed as naja-scope tools.
 See `docs/releases/0.1.24.md` and `docs/validation/najaeda-0.7.35.md`.
 No publication was performed.
+
+### 2026-11-30 recheck with published najaeda 0.8.4 and CVA6 main
+
+The project now requires published najaeda 0.8.4 (raw engine hash `34cb68e`).
+Latest CVA6 release remains v5.3.0, but its default development branch is now
+`main`, at `68f31ecb4d9402f8fee7152f919ee3bd9cabfec5`. The reversed MMU
+part-select is fixed there; #3594 remains open with three comments. Do not
+mistake the legacy `master` branch for the current upstream baseline.
+
+The demo now pins this exact main commit, with default RV64/Sv39
+`profile_rva20s64` and RV32/Sv32 regression target `summit_saentis`. Both
+complete tours pass and fresh snapshots save/reload with matching hashes.
+The configured top is `cva6_example_axi`; resolve wrapper/generate instances
+by model to reach `cva6` and `i_cva6_pipeline`. The old target names no longer
+exist on main. Exact hierarchy/pagination goldens are separate for release,
+main RV32 and main RV64; cross-stage assertions still require CSR privilege
+state and issue-scoreboard registers outside EX. Compare full stage path
+prefixes because the API's first-level cross_hierarchy grouping encloses the
+new wrappers.
+
+CVA6's own `flows/config/dependencies.yml` requires its bundled
+`verif/patches/hpdcache-bufferable-attribute.patch` on the pinned HPDcache.
+This is upstream dependency preparation, not a locally authored RTL fix.
+The demo applies it only in checkouts it creates; an existing checkout must
+already be prepared and is never patched or switched. Missing preparation
+causes 15 syntax errors about absent bufferable fields.
+
+`fpga_linux_cv32a6` still fails with six unsupported FPGA-memory/BHT elements
+on 0.8.4; do not blackbox them or substitute this target for the validated
+`summit_saentis` target. The historical v5.3.0 RV32 baseline was freshly
+rebuilt and all 207 original tests passed, including its three unchanged
+regressions, before adding main-specific goldens. Existing caches and user
+working checkouts were preserved. See
+`docs/validation/najaeda-0.8.4-cva6-2026-11-30.md` for hashes, pins, commands
+and remaining limits. The final suite passes 208 tests with no skips on
+the main RV64 snapshot; all three main RV32 regressions pass separately.
+Both final shell-wrapper tours exit successfully. No publication was performed.

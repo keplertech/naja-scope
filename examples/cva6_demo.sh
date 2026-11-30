@@ -11,8 +11,8 @@
 #   ./examples/cva6_demo.sh                            # clones into a scratch dir
 #   CVA6_REPO_DIR=~/WORK/cva6 ./examples/cva6_demo.sh   # reuse an existing checkout
 #
-# Override via env: CVA6_REF (default v5.3.0), CVA6_REPO_URL, TARGET_CFG
-# (default cv64a6_imafdc_sv39).
+# Override via env: CVA6_REF (pinned main revision), CVA6_REPO_URL, TARGET_CFG
+# (default profile_rva20s64; legacy releases use cv64a6_imafdc_sv39).
 
 set -euo pipefail
 
@@ -20,4 +20,4 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=_cva6_fetch.sh
 source "$SCRIPT_DIR/_cva6_fetch.sh"
 
-python3 "$SCRIPT_DIR/cva6_demo.py"
+python3 -u "$SCRIPT_DIR/cva6_demo.py"

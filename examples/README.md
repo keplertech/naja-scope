@@ -144,43 +144,69 @@ From your AI assistant, in natural language:
 `uart.sv` and `counter2.v` are tiny on purpose — easy to read end to end. To
 see naja-scope on something that actually needs it, [`cva6_demo.py`](cva6_demo.py)
 runs the same kind of tour against [CVA6](https://github.com/openhwgroup/cva6),
-a production RISC-V core: ~4800 direct children under the top module once
-elaborated, ten real pipeline-stage submodules buried under thousands of
-`assign`-glue instances.
-
-CVA6 is a large third-party repo, so it isn't checked into this repo. Instead
-[`cva6_demo.sh`](cva6_demo.sh) clones it at a pinned tag (only the submodules
-the elaborated config needs — not the full corev_apu/verif/docs submodule
-set) and runs the tour:
+a production RISC-V core. The demo pins upstream `main` revision
+`68f31ecb4d9402f8fee7152f919ee3bd9cabfec5` (checked 2026-11-30), with
+its pinned submodules and the HPDcache patch required by CVA6's own
+`flows/config/dependencies.yml`. It uses najaeda 0.8.4 or newer.
 
 ```sh
 ./examples/cva6_demo.sh
 ```
 
-Or point it at a CVA6 checkout you already have:
+The default is RV64/Sv39 `profile_rva20s64`, elaborated at the upstream
+`cva6_example_axi` top, which supplies the core's configuration and bus types.
+For an RV32/Sv32 tour:
+
+```sh
+TARGET_CFG=summit_saentis ./examples/cva6_demo.sh
+```
+
+To select another revision, use `CVA6_REF` (a commit, tag, or branch). The
+latest release remains v5.3.0; the historical tour still works with
+`CVA6_REF=v5.3.0`, using `cv64a6_imafdc_sv39` and top `cva6`.
+
+Existing checkouts are reused without changing their revision, initializing
+submodules, or applying patches:
 
 ```sh
 CVA6_REPO_DIR=~/WORK/cva6 ./examples/cva6_demo.sh
 ```
 
+Prepare such a checkout with CVA6's dependency setup first. The wrapper
+checks whether the required upstream HPDcache patch is already applied and
+fails with instructions if preparation is missing. Fresh demo clones apply
+only that bundled upstream patch; there are no local engine or RTL fixes.
+
 It shows:
 
-- **Hierarchy that filters glue, not dumps it** — `get_hierarchy` reports
-  ~4800 `assign` instances as a count and surfaces the 10 real submodules
-  (frontend, id_stage, issue_stage, ex_stage, commit_stage, csr_regfile,
-  perf_counters, controller, the cache subsystem, rvfi probes) in one bounded
-  call.
-- **A driver, three hierarchy levels deep** — `get_drivers` on the serial
-  divider's FSM state register resolves straight to the flip-flop and its
-  `serdiv.sv` source line, no scrolling through the multiplier/divider unit.
-- **A cross-hierarchy fan-in cone** — `trace_cone` on the divider's
-  next-state logic shows its register frontier reaching *outside* the EX
-  stage entirely, into `csr_regfile_i` (the privilege-level register gates
-  the divider) — a fact no textual grep of `serdiv.sv` could ever reveal.
-- **A whole-port fan-in cone** — `trace_cone` on the top-level output
-  `noc_req_o` (470 bits) shows that the whole request is registered inside
-  the cache subsystem's AXI adapter: the cone stops at the adapter's FIFO
-  storage and state registers, without reaching back into the caches.
+- **The pipeline and cache split** — the configured core now contains
+  `cva6_pipeline` and `cva6_hpdcache_subsystem`. The tour resolves wrapper and
+  generate instances by model, retaining the returned paths.
+- **Hierarchy with glue counted separately** — the RV64 pipeline has nine
+  submodules and two primitive leaves, with 2,427 assigns hidden. RV32
+  `summit_saentis` disables performance counters: eight submodules, five
+  primitive leaves and 1,818 assigns. Exact models and pagination are checked.
+- **A divider register and its RTL** — `get_drivers` resolves `state_q` to
+  its async-reset flop in `serdiv.sv`; `get_source` retrieves that register.
+- **A cross-stage cone** — `state_d` reaches CSR privilege state and the
+  issue scoreboard outside EX. The full EX-stage path is compared against
+  frontier paths, because `cross_hierarchy` groups at the first level below
+  the top and the new upstream wrappers contain the whole pipeline.
+- **A whole-port cone** — `noc_req_o` reaches HPDcache registers and external
+  inputs. Both RV32 and RV64 now use HPDcache; the old write-through-cache
+  AXI-adapter-only frontier is retained as an assertion for the legacy tour.
+
+Set `CVA6_SAVE_SNAPSHOT=/path/to/new-snapshot` to save and reload a fresh
+snapshot and verify its content hash. CI runs both modern configurations,
+then checks all three cone/hierarchy regressions on those snapshots with
+`NAJA_SCOPE_CVA6_LAYOUT=main-rv32` or `main-rv64` and
+`NAJA_SCOPE_CVA6_SNAPSHOT=/path/to/new-snapshot`. The default test layout
+remains `release` for the historical RV32 v5.3.0 cache.
+
+The FPGA target `fpga_linux_cv32a6` currently fails on unsupported memory
+initialization and sequential lowering in najaeda 0.8.4. It is not substituted
+for `summit_saentis` or blackboxed. See the
+[validation record](../docs/validation/najaeda-0.8.4-cva6-2026-11-30.md).
 
 This is the same tour that runs in CI as a regression
 (`.github/workflows/cva6-demo.yml`) — MCP-only, no agent, so it's

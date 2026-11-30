@@ -30,7 +30,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries",
 ]
 dependencies = [
-    "najaeda>=0.7.35",
+    "najaeda>=0.8.4",
     "mcp>=1.28,<2",
 ]
 

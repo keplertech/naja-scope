@@ -55,7 +55,7 @@ turns your design into something an agent can *navigate*:
 - 💡 **Recover design intent** — enum state names, struct/union fields, and
   parameter formulas that normally vanish when a design is elaborated.
 
-Requires **najaeda 0.7.35 or newer**. See the
+Requires **najaeda 0.8.4 or newer**. See the
 [0.2.0 release notes](https://github.com/keplertech/naja-scope/blob/main/docs/releases/0.2.0.md)
 for test results and snapshot migration requirements.
 
