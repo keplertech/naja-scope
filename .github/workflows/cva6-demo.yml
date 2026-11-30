@@ -1,7 +1,7 @@
 name: CVA6 demo
 
 # Runs the naja-scope demo/regression against a real production core (CVA6),
-# cloned fresh at a pinned tag (examples/cva6_demo.sh -> examples/cva6_demo.py).
+# cloned fresh at a pinned revision (examples/cva6_demo.sh -> examples/cva6_demo.py).
 # MCP-only, no agent — deterministic, no API cost.
 #
 # Runs on PRs as well as pushes to main: it depends on an external clone
@@ -21,8 +21,16 @@ concurrency:
 
 jobs:
   demo:
-    name: cva6 demo (regress)
+    name: cva6 demo (${{ matrix.config }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - config: profile_rva20s64
+            layout: main-rv64
+          - config: summit_saentis
+            layout: main-rv32
     steps:
       - uses: actions/checkout@v7
 
@@ -34,7 +42,16 @@ jobs:
       - name: Install naja-scope
         run: |
           python -m pip install --upgrade pip
-          pip install -e .
+          pip install -e . pytest
 
-      - name: Run the CVA6 demo (clones CVA6 at a pinned tag, MCP-only, no agent)
+      - name: Run the CVA6 demo and rebuild/reload its snapshot
+        env:
+          TARGET_CFG: ${{ matrix.config }}
+          CVA6_SAVE_SNAPSHOT: ${{ runner.temp }}/cva6-snapshot
         run: ./examples/cva6_demo.sh
+
+      - name: Check exact hierarchy, pagination, and cross-stage cones
+        env:
+          NAJA_SCOPE_CVA6_SNAPSHOT: ${{ runner.temp }}/cva6-snapshot
+          NAJA_SCOPE_CVA6_LAYOUT: ${{ matrix.layout }}
+        run: python -m pytest -q tests/test_zzz_cone_cva6.py tests/test_zzz_hierarchy_cva6.py
