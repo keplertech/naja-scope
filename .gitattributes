@@ -1,0 +1,2 @@
+# Shell scripts are also sourced by Git Bash on Windows.
+*.sh text eol=lf

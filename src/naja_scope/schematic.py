@@ -25,7 +25,7 @@ def _package():
         # the same actionable error as a missing optional dependency.
         from naja_schematic import ViewerServer, export_svg, export_png
     except ImportError as exc:
-        raise ScopeError('Schematic tools require naja-schematic>=0.3.0; '
+        raise ScopeError('Schematic tools require naja-schematic>=0.4.0; '
                          'install "naja-scope[schematic]".') from exc
     return naja_schematic
 
