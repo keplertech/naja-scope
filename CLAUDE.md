@@ -212,3 +212,9 @@ working checkouts were preserved. See
 and remaining limits. The final suite passes 208 tests with no skips on
 the main RV64 snapshot; all three main RV32 regressions pass separately.
 Both final shell-wrapper tours exit successfully. No publication was performed.
+
+The optional schematic extra also requires naja-schematic `>=0.4.0,<0.5`.
+Published 0.4.0 with najaeda 0.8.4 passes all 205 non-CVA6 tests, including
+viewer/websocket and SVG/PNG export integration, without integration changes.
+The earlier 208-test run used schematic 0.3.0; CVA6 was not repeated for
+this optional dependency update.

@@ -276,7 +276,7 @@ Once a design is loaded, your assistant can:
 
 ## Optional browser schematic
 
-Requires **naja-schematic 0.3.x**:
+Requires **naja-schematic 0.4.x**:
 
 ```bash
 pip install "naja-scope[schematic]"

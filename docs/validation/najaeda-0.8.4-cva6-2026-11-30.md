@@ -5,6 +5,15 @@ raw engine `getGitHash()` = `34cb68e`. The project dependency and both package
 READMEs now require 0.8.4. The package version remains 0.2.0; no release or
 publication was requested.
 
+The optional schematic extra now requires published naja-schematic
+`>=0.4.0,<0.5` (latest PyPI release checked 2026-11-30). Its najaeda minimum
+is 0.8.3, satisfied by 0.8.4. After installing 0.4.0, all **205 non-CVA6
+tests pass with no skips**, including browser viewer/websocket integration,
+selection, tracing, annotations, snapshot lifecycle and SVG/PNG exports.
+No integration changes were needed. The 208-test full-suite run below used
+schematic 0.3.0; the three unchanged CVA6 tests were not repeated for this
+optional schematic dependency update.
+
 ## Upstream revisions and preparation
 
 The [latest CVA6 GitHub release](https://github.com/openhwfoundation/cva6/releases/latest)
