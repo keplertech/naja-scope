@@ -11,8 +11,25 @@ removed once `getSourceLoc()` proved cheap and snapshot-stable per object.)
 
 from __future__ import annotations
 
+import gzip
 from dataclasses import dataclass
-from typing import Tuple
+from typing import List, Tuple
+
+_GZIP_MAGIC = b"\x1f\x8b"
+
+
+def read_source_lines(path: str) -> List[str]:
+    """Lines of a source file, inflating it when gzip-compressed.
+
+    najaeda (0.8.5+) reads gzip inputs in every format, recognising them by
+    content rather than name, so a source reference may point at a `.sv.gz`
+    (or any compressed file). Sniff the magic bytes the same way.
+    """
+    with open(path, "rb") as f:
+        compressed = f.read(2) == _GZIP_MAGIC
+    opener = gzip.open if compressed else open
+    with opener(path, "rt", encoding="utf-8", errors="replace") as f:
+        return f.readlines()
 
 
 @dataclass(frozen=True)

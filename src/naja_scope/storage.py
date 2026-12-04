@@ -37,6 +37,12 @@ def memory_info(instance):
         'kind': 'rom' if writes == 0 else 'ram',
         'width': width, 'depth': depth, 'bits': width * depth,
         'read_ports': len(declared['readPorts']), 'write_ports': writes,
+        # najaeda>=0.8.5 keeps registered reads inside the memory primitive;
+        # read-collision modes matter only for those clocked ports.
+        'registered_read_ports': sum(
+            1 for port in declared['readPorts'] if port['clocked']),
+        'read_modes': sorted({port['mode'] for port in declared['readPorts']
+                              if port['clocked']}),
         'address_bits': interface['abits'],
         'reset_mode': interface['resetMode'],
         'initialized': initialized,
