@@ -9,7 +9,7 @@
 # fpu_div_sqrt_mvp submodule for the F/D FPU) — not the corev_apu/verif/docs
 # submodule set, which naja-scope never parses.
 
-CVA6_REF="${CVA6_REF:-68f31ecb4d9402f8fee7152f919ee3bd9cabfec5}"
+CVA6_REF="${CVA6_REF:-c6ef9a6b53272c1e708ef2ba85229a57eb4a4f4f}"
 CVA6_REPO_URL="${CVA6_REPO_URL:-https://github.com/openhwfoundation/cva6.git}"
 _CVA6_CLONED=0
 
@@ -38,7 +38,7 @@ else
 fi
 
 # This patch is part of CVA6's own build preparation; see its
-# flows/config/dependencies.yml submodule_patches. Never patch a user checkout.
+# flows/repo_config/dependencies.yml submodule_patches. Never patch a user checkout.
 _CVA6_PATCH="$CVA6_REPO_DIR/verif/patches/hpdcache-bufferable-attribute.patch"
 if [ -f "$_CVA6_PATCH" ]; then
   _CVA6_PATCH="$(cd "$(dirname "$_CVA6_PATCH")" && pwd)/$(basename "$_CVA6_PATCH")"

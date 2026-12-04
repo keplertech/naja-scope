@@ -109,7 +109,8 @@ def main():
     cone = api.trace_cone(div + ['state_d'], "fanin", max_frontier=200)
     frontier = cone["frontier"]
     assert not frontier["truncated"], "increase max_frontier to inspect the complete cone"
-    print(f"  nodes in cone     : {cone['node_count']}")
+    print(f"  pins in cone      : {cone['node_count']}")
+    print(f"  cells in cone     : {cone['cell_count']}")
     print(f"  register frontier : {frontier['flop_count']} flop(s), "
           f"{frontier['blackbox_count']} black box(es)")
     # The API's cross_hierarchy groups by the first level under the top.
@@ -133,7 +134,8 @@ def main():
     frontier = cone["frontier"]
     assert not frontier["truncated"], "increase max_frontier to inspect the complete cone"
     print(f"  external inputs   : {frontier['port_count']} port bit(s)")
-    print(f"  nodes in cone     : {cone['node_count']}")
+    print(f"  pins in cone      : {cone['node_count']}")
+    print(f"  cells in cone     : {cone['cell_count']}")
     print(f"  register frontier : {frontier['flop_count']} flop(s), "
           f"{frontier['blackbox_count']} black box(es)")
     homes = sorted({tuple(f["path"][:len(core) + 1]) for f in frontier["flops"]})

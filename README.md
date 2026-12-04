@@ -55,14 +55,16 @@ turns your design into something an agent can *navigate*:
 - 💡 **Recover design intent** — enum state names, struct/union fields, and
   parameter formulas that normally vanish when a design is elaborated.
 
-Requires **najaeda 0.8.4 or newer**. See the
-[0.2.1 release notes](https://github.com/keplertech/naja-scope/blob/main/docs/releases/0.2.1.md)
+Requires **najaeda 0.8.5 or newer**. See the
+[0.3.0 release notes](https://github.com/keplertech/naja-scope/blob/main/docs/releases/0.3.0.md)
 for test results and snapshot migration requirements.
 
 Works on **RTL and gate-level netlists** alike: load elaborated SystemVerilog
 or VHDL ([beta](#vhdl-beta)), or load a post-synthesis structural Verilog netlist together with its Liberty
 standard-cell library and navigate the gates the same way (see
-[Gate-level designs](#gate-level-designs)).
+[Gate-level designs](#gate-level-designs)). Any input — SystemVerilog, VHDL,
+netlist or Liberty — may be gzip-compressed, and power-aware netlists that
+connect Liberty `pg_pin` supplies by name load as-is.
 
 All responses are token-bounded: lists paginate, large results truncate with
 clear markers. Your context stays small; your answers stay accurate.
