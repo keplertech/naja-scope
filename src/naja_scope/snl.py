@@ -581,16 +581,24 @@ def seed_occurrence(kind: str, owner: InstNode, bit_obj):
 
 
 def occurrence_leaf(occ):
-    """(leaf SNLInstance, top-rooted instance-id list) for a cone instance-node
-    occurrence, or (None, None).
+    """(SNLInstance, top-rooted instance-id list, pin label) for a cone
+    term-node occurrence, or (None, None, None).
 
-    A SNLLogicalCone Internal/Flop/Blackbox node's occurrence references the
-    crossed leaf SNLInstance, with getPath() the path to its parent. We read it
-    via SNLOccurrence.getInstance(); on a non-instance occurrence (Root/Ports
-    terms) getInstance() returns None.
+    Since najaeda 0.8.5 a LogicCone Internal/Flop/Blackbox node carries the
+    encountered ``SNLInstTerm`` occurrence (one node per crossed pin), with
+    getPath() the path to the instance's parent. Root/Ports nodes carry plain
+    term occurrences, for which getInstTerm() returns None.
     """
-    inst = occ.getInstance()
-    if inst is None:
-        return None, None
+    inst_term = occ.getInstTerm()
+    if inst_term is None:
+        return None, None, None
+    inst = inst_term.getInstance()
     ids = list(occ.getPath().getInstanceIDs())
-    return inst, ids + [inst.getID()]
+    return inst, ids + [inst.getID()], bit_label(inst_term.getBitTerm())
+
+
+def bit_label(bit_term) -> str:
+    """`Q` for a scalar term, `Q[3]` for a bus-term bit."""
+    if type(bit_term).__name__ == "SNLBusTermBit":
+        return f"{bit_term.getBus().getName()}[{bit_term.getBit()}]"
+    return bit_term.getName() or f"#{bit_term.getID()}"

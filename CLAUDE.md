@@ -228,3 +228,22 @@ grouping changes instance counts; 65 formerly omitted unreset GPIO bits
 endpoints is accounted for. The demo additionally checks 28,246 register bits,
 zero unknown-register instances, 25 memories and 6,176 memory bits, and its
 complete wrapper passes. See the same validation record for the comparison.
+
+### 2026-12-04 recheck with published najaeda 0.8.5 and CVA6 main `c6ef9a6`
+
+The 0.3.0 candidate requires najaeda 0.8.5 (raw engine hash `336405c`).
+LogicCone became pin-level (#593): cone nodes carry `SNLInstTerm`
+occurrences and the cone is directional at hierarchy pins. `trace_cone`
+traces ports and cell pins directionally, nets as their whole equipotential
+from every driver (`kind="net"` disambiguates); this choice was made
+explicitly, do not revert it to whole-net for ports.
+
+Latest CVA6 release is still v5.3.0; `main` moved to
+`c6ef9a6b53272c1e708ef2ba85229a57eb4a4f4f`, now the demo pin. Both
+configurations pass tours, fresh snapshot reloads and all three regressions
+with unchanged goldens; the v5.3.0 RV32 cache snapshot was rebuilt (the
+previous one was from 0.7.34 and silently skipped). `fpga_linux_cv32a6`
+still fails with the same six unsupported elements. #3594 is open with three
+comments. CORE-V-MCU goldens were reviewed: five reset FIFO arrays became
+memories (172 bits moved, storage total unchanged). See
+`docs/validation/najaeda-0.8.5-2026-12-04.md`. No publication was performed.

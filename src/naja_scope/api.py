@@ -22,6 +22,7 @@ from .paging import clamp_limit, paginate
 from .resolve import (MAX_ORIGINS, Resolved, describe, resolve_path,
                       source_origins, source_range, source_ref)
 from .session import SESSION
+from .source_index import read_source_lines
 from .runtime import serialized, design_mutation
 
 MAX_SOURCE_LINES = 120
@@ -358,8 +359,14 @@ def get_loads(path: List[str], limit: Optional[int] = None, bit: Optional[int] =
 
 @serialized
 def trace_cone(path: List[str], direction: str,
-               max_frontier: int = cone_mod.DEFAULT_MAX_FRONTIER, bit: Optional[int] = None) -> dict:
-    resolved = _resolve_single(path, bit=bit)
+               max_frontier: int = cone_mod.DEFAULT_MAX_FRONTIER, bit: Optional[int] = None,
+               kind: Optional[str] = None) -> dict:
+    if kind not in (None, "term", "net"):
+        raise ScopeError("kind must be 'term' or 'net'.")
+    resolved = _resolve_single(path, kinds=(kind,) if kind else ("term", "net"),
+                               bit=bit)
+    if kind and resolved.kind != kind:
+        raise ScopeError(f"'{path}' has no {kind} of that name.")
     return cone_mod.trace_cone(resolved, SESSION, direction,
                                max_frontier=max_frontier)
 
@@ -397,8 +404,7 @@ def get_source(path: List[str], context_lines: int = DEFAULT_SOURCE_CONTEXT,
         return {"object": resolved.path, "path": resolved.path,
                 "kind": resolved.kind, "bit": resolved.bit, "src": rng.to_ref(), **extra,
                 "error": f"Source file not found: {rng.file}"}
-    with open(file_path, "r", encoding="utf-8", errors="replace") as f:
-        lines = f.readlines()
+    lines = read_source_lines(file_path)
     start = max(1, rng.line - context_lines)
     end = min(len(lines), rng.end_line + context_lines)
     # Declaration-aware upward window: a net/term source range is a *declaration*

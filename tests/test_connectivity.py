@@ -62,11 +62,13 @@ def test_equipotential_size_reported(uart_session):
 def test_cone_fanin_reaches_ff(uart_session):
     out = api.trace_cone(['uart_top', 'tx_o'], "fanin")
     assert out["direction"] == "fanin"
-    assert out["node_count"] >= 2
-    assert out["counts_by_kind"].get("flop", 0) >= 1
+    # tx_o is a registered output: the cone is seeded at its driver, the
+    # flop's Q pin, which is itself the frontier.
+    assert out["node_count"] >= 1
     fr = out["frontier"]
-    assert fr["flop_count"] >= 1
+    assert fr["flop_count"] == 1
     ff = fr["flops"][0]
+    assert ff["pins"] == ["Q"]
     # Anonymous lowered flop: addressed by its stable `#id` segment, with a
     # readable driven-net label alongside.
     assert ff["path"][:2] == ["uart_top", "u_tx"] and ff["path"][2].startswith("#")
@@ -114,6 +116,80 @@ def test_cone_fanout_reaches_ff(uart_session):
     out = api.trace_cone(['uart_top', 'tx_start'], "fanout")
     assert out["direction"] == "fanout"
     assert out["frontier"]["flop_count"] >= 1
+
+
+def _flop_paths(out):
+    return {tuple(f["path"]) for f in out["frontier"]["flops"]}
+
+
+def test_cone_port_is_directional_net_is_whole(uart_session):
+    # u_tx.tx_busy is both an output port of u_tx and the net inside u_tx that
+    # also feeds u_div_cnt.en. As a port it is a pin: fanout goes outward only.
+    port = api.trace_cone(['uart_top', 'u_tx', 'tx_busy'], "fanout")
+    assert port["seed"] == "pin"
+    assert _flop_paths(port) == set()
+    assert [p["port"] for p in port["frontier"]["ports"]] == [['uart_top', 'tx_busy']]
+    # As a net it covers every load, on both sides of the u_tx boundary.
+    net = api.trace_cone(['uart_top', 'u_tx', 'tx_busy'], "fanout", kind="net")
+    assert net["seed"] == "net"
+    assert ('uart_top', 'u_tx', 'u_div_cnt', '#7') in _flop_paths(net)
+    assert [p["port"] for p in net["frontier"]["ports"]] == [['uart_top', 'tx_busy']]
+
+
+def test_cone_submodule_input_port_stays_inside(uart_session):
+    # Fanout of u_div_cnt's input `en` reaches only u_div_cnt's register, not
+    # the top-level tx_busy port that shares the same net outside.
+    out = api.trace_cone(['uart_top', 'u_tx', 'u_div_cnt', 'en'], "fanout")
+    assert _flop_paths(out) == {('uart_top', 'u_tx', 'u_div_cnt', '#7')}
+    assert out["frontier"]["ports"] == []
+
+
+def test_cone_kind_net_and_missing_kind(uart_session):
+    import pytest
+    from naja_scope.errors import ScopeError
+    # The net `en` inside u_div_cnt is the same equipotential as tx_busy, so
+    # as a net it also reaches the top-level tx_busy output.
+    net = api.trace_cone(['uart_top', 'u_tx', 'u_div_cnt', 'en'], "fanout", kind="net")
+    assert _flop_paths(net) == {('uart_top', 'u_tx', 'u_div_cnt', '#7')}
+    assert [p["port"] for p in net["frontier"]["ports"]] == [['uart_top', 'tx_busy']]
+    # A leaf-cell pin has no net of that name.
+    with pytest.raises(ScopeError):
+        api.trace_cone(['uart_top', 'u_tx', '#31', 'Q'], "fanin", kind="net")
+
+
+def test_cone_shared_net_reaches_every_load(uart_session):
+    # clr_cnt = (state == IDLE) shares its comparator with tx_busy and the FSM
+    # case mux: every load of the net is in the cone, matching get_loads.
+    out = api.trace_cone(['uart_top', 'u_tx', 'clr_cnt'], "fanout")
+    assert out["seed"] == "net"
+    assert _flop_paths(out) == {
+        ('uart_top', 'u_tx', '#31'),
+        ('uart_top', 'u_tx', 'u_bit_cnt', '#6'),
+        ('uart_top', 'u_tx', 'u_div_cnt', '#7'),
+    }
+
+
+def test_cone_frontier_lists_reached_pins(uart_session):
+    out = api.trace_cone(['uart_top', 'u_tx', 'u_div_cnt', 'en'], "fanout")
+    [flop] = out["frontier"]["flops"]
+    assert flop["path"] == ['uart_top', 'u_tx', 'u_div_cnt', '#7']
+    assert flop["pins"] == ['D[0]', 'D[1]', 'D[2]', 'D[3]']
+    # node_count counts crossed pins; cell_count counts distinct leaf cells.
+    assert out["cell_count"] >= 1
+    assert out["node_count"] > out["cell_count"]
+
+
+def test_cone_fanin_of_register_output_is_the_register(uart_session):
+    out = api.trace_cone(['uart_top', 'u_tx', '#31', 'Q'], "fanin")
+    [flop] = out["frontier"]["flops"]
+    assert flop["path"] == ['uart_top', 'u_tx', '#31']
+    assert flop["pins"] == ['Q[0]', 'Q[1]']
+
+
+def test_cone_fanin_of_top_input_is_the_port(uart_session):
+    out = api.trace_cone(['uart_top', 'tx_start'], "fanin")
+    assert [p["port"] for p in out["frontier"]["ports"]] == [['uart_top', 'tx_start']]
+    assert out["frontier"]["flop_count"] == 0
 
 
 def test_cone_rejects_bad_direction(uart_session):

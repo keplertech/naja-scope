@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0
+
+- Require najaeda >=0.8.5.
+- **Changed `trace_cone` output:** najaeda's cone is now pin-level.
+  `node_count` and `counts_by_kind` count crossed pins; the new `cell_count`
+  gives distinct leaf cells. Each frontier flop/black box lists the `pins`
+  the cone reached (for example `D[3]`, an enable, or the `Q` bits of a
+  register driving a fanin root).
+- Ports and cell pins are traced directionally from the pin: fanout of a
+  submodule input stays inside the submodule. A net is traced as the whole
+  net, seeded at every driver, so loads on both sides of hierarchy count. The
+  new `kind` argument (`term`/`net`) picks the net when a port and net share
+  a path, and the new `seed` field (`pin`/`net`) says which was used. A
+  register or top input driving the root is reported as the frontier itself.
+- Every input format may be gzip-compressed (SystemVerilog, VHDL, netlist,
+  Liberty); `get_source` quotes compressed sources.
+- Gate-level netlists that connect Liberty `pg_pin` supplies by name
+  (LVS, OpenROAD `-include_pwr_gnd`) load without stripping them.
+- Module-card memory records add `registered_read_ports` and `read_modes`.
+
 ## 0.2.1
 
 - Require najaeda >=0.8.4 and naja-schematic >=0.4.0,<0.5 for the optional schematic extra.

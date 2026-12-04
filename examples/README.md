@@ -81,8 +81,9 @@ end
 **5. "What feeds the FSM next-state logic?"** → `trace_cone` (fan-in)
 
 ```
-nodes in cone     : 70
-by kind           : {'internal': 60, 'flop': 6, 'root': 2, 'ports': 2}
+pins in cone      : 172
+cells in cone     : 21
+by kind           : {'internal': 150, 'flop': 18, 'root': 2, 'ports': 2}
 register frontier : 3 flop(s)
 black boxes       : 0   (cone fully traversed the combinational logic)
 ```
@@ -145,9 +146,9 @@ From your AI assistant, in natural language:
 see naja-scope on something that actually needs it, [`cva6_demo.py`](cva6_demo.py)
 runs the same kind of tour against [CVA6](https://github.com/openhwgroup/cva6),
 a production RISC-V core. The demo pins upstream `main` revision
-`68f31ecb4d9402f8fee7152f919ee3bd9cabfec5` (checked 2026-11-30), with
+`c6ef9a6b53272c1e708ef2ba85229a57eb4a4f4f` (checked 2026-12-04), with
 its pinned submodules and the HPDcache patch required by CVA6's own
-`flows/config/dependencies.yml`. It uses najaeda 0.8.4 or newer.
+`flows/repo_config/dependencies.yml`. It uses najaeda 0.8.5 or newer.
 
 ```sh
 ./examples/cva6_demo.sh
@@ -204,9 +205,9 @@ then checks all three cone/hierarchy regressions on those snapshots with
 remains `release` for the historical RV32 v5.3.0 cache.
 
 The FPGA target `fpga_linux_cv32a6` currently fails on unsupported memory
-initialization and sequential lowering in najaeda 0.8.4. It is not substituted
+initialization and sequential lowering in najaeda 0.8.5. It is not substituted
 for `summit_saentis` or blackboxed. See the
-[validation record](../docs/validation/najaeda-0.8.4-cva6-2026-11-30.md).
+[validation record](../docs/validation/najaeda-0.8.5-2026-12-04.md).
 
 This is the same tour that runs in CI as a regression
 (`.github/workflows/cva6-demo.yml`) — MCP-only, no agent, so it's
@@ -251,8 +252,8 @@ pre-flattening step — in about 10 seconds, and shows:
   clock-gate/mux/inverter cells, ...) resolve as `AutoBlackBox` models instead
   of failing the load — matching naja core's own `core_v_mcu` regression case
   reference list exactly.
-- **Design scale** — 303,040 flattened leaf instances, 6,588 sequential
-  instances and 320 distinct elaborated module variants with najaeda 0.8.4,
+- **Design scale** — 303,020 flattened leaf instances, 6,588 sequential
+  instances and 320 distinct elaborated module variants with najaeda 0.8.5,
   in one `get_stats` call. Word-wide native primitives count as one instance.
 - **A clock net traced through renamed ports** — a `pulp_sync_wedge` CDC
   synchronizer buried six levels deep in the eFPGA subsystem has a `clk_i`

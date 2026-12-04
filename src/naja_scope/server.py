@@ -536,19 +536,32 @@ def trace_cone(
         Field(description="Maximum listed endpoints per frontier kind; clamped to 1..200."),
     ] = 50,
     bit: Annotated[Optional[int], Field(description="Bus bit index, separate from the literal name; omit for the whole object.")] = None,
+    kind: Annotated[
+        Optional[Literal["term", "net"]],
+        Field(description="Disambiguate a path naming both a port and a net "
+                          "(common: a submodule port and its internal net). "
+                          "Default prefers the port."),
+    ] = None,
 ) -> Dict[str, Any]:
     """Trace the combinational fanin/fanout cone of a term/net via naja's
     LogicCone. Use this for transitive logic reachability; use get_drivers or
     get_loads for only immediate endpoints. direction: fanin|fanout. The cone
     crosses hierarchy and
     combinatorial arcs and always stops at flops, top ports, and opaque
-    black-box cells. Returns node_count, counts_by_kind, counts_by_model, and a
-    `frontier` of {flops, ports, blackboxes} with exact counts and lists capped
-    at max_frontier (<=200) with a truncation marker.
+    black-box cells. A port or cell pin is traced directionally from that pin
+    (`seed: "pin"`): fanout of a submodule input stays inside the submodule,
+    fanin of a submodule output looks inside it. A net is traced as the whole
+    net (`seed: "net"`), from every driver, on both sides of hierarchy; pass
+    kind="net" when a port and net share the path. Returns node_count (crossed pins),
+    cell_count (distinct leaf cells crossed), counts_by_kind, counts_by_model,
+    and a `frontier` of {flops, ports, blackboxes} with exact counts and lists
+    capped at max_frontier (<=200) with a truncation marker; each frontier
+    cell lists the `pins` reached (e.g. D vs. enable/reset inputs, or the Q
+    bits of a register driving a fanin root).
     `cross_hierarchy` groups the flop frontier by top-level submodule and, under
     outside_root_subtree, names the frontier registers that live OUTSIDE the
     cone root's own subtree (the cross-hierarchy answer) — read it directly."""
-    return api.trace_cone(path, direction, max_frontier, bit=bit)
+    return api.trace_cone(path, direction, max_frontier, bit=bit, kind=kind)
 
 
 @_tool(annotations=READ_ONLY)

@@ -246,3 +246,27 @@ def test_memory_reset_mode_roundtrip(tmp_path):
     SESSION.reset()
     api.load_snapshot(snapshot)
     assert api.get_module_card('top') == card
+
+
+def test_memory_registered_read_ports(tmp_path):
+    # najaeda>=0.8.5 keeps a clocked read register inside the memory cell.
+    source = tmp_path / 'ram.sv'
+    source.write_text('''module ram(input logic clk, we, input logic [3:0] wa, ra, ra2,
+      input logic [7:0] wd, output logic [7:0] rd, rd2);
+      logic [7:0] mem [16];
+      always_ff @(posedge clk) begin
+        if (we) mem[wa] <= wd;
+        rd <= mem[ra];
+      end
+      assign rd2 = mem[ra2];
+    endmodule''')
+    api.load_systemverilog([str(source)])
+    card = api.get_module_card('ram')
+    [mem] = card['memories']
+    assert (mem['read_ports'], mem['registered_read_ports']) == (2, 1)
+    assert mem['read_modes'] == ['read_first']
+    snapshot = str(tmp_path / 'snapshot')
+    api.save_snapshot(snapshot)
+    SESSION.reset()
+    api.load_snapshot(snapshot)
+    assert api.get_module_card('ram') == card

@@ -161,7 +161,10 @@ def module_card(session: Session, module: str,
         RAM/ROM primitives. `memories` lists at most max_models such children,
         with initialization previews capped at 64 characters; address zero is
         the least-significant word of INIT. address_bits and reset_mode come
-        from the instance's native memory interface (not signal names).
+        from the instance's native memory interface (not signal names);
+        registered_read_ports counts clocked read ports (their output register
+        lives inside the memory cell) and read_modes lists their collision
+        behaviour (read_first / write_first / no_change).
       - `parameters`: name/value pairs, when present. Hard fact.
       - `src`: the module's source range as `file:start-end`, when known.
       - `clock_candidates` / `reset_candidates` (+ `active_low_guess`):

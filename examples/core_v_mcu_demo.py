@@ -86,19 +86,27 @@ def main():
     print(f"  sequential instances    : {stats['flat_sequential']:,}")
     print(f"  modeled register bits   : {stats['flat_register_bits']:,}")
     print(f"  distinct model variants : {stats['total_models']}")
-    # Revalidated against the same sources with published najaeda 0.8.4:
+    # Revalidated against the same sources with published najaeda 0.8.4 (and
+    # 0.8.5, below):
     # mixed-reset splitting, asynchronous-load cells and replay optimizations
     # change primitive counts. The engine also preserves 65 formerly omitted
     # unreset GPIO bits (PRDATA and r_gpio_out). Module multiplicities and the
     # blackbox set are unchanged. See the 2026-11-30 validation record.
     # Word-wide native cells count as one instance, not as individual RTL bits.
-    assert stats["flat_leaves"] == 303_040, "elaborated leaf count drifted"
+    # najaeda 0.8.5 infers the five reset io_generic_fifo arrays (4 x 2x8 bits,
+    # 1 x 4x27 bits) as async-reset naja_mem cells instead of a flop, mux,
+    # table-select and vector-update each; their index multipliers vanish.
+    # This moves exactly 172 bits from registers to memories (total storage
+    # unchanged at 34,422 bits); module multiplicities, sequential instances
+    # and the blackbox set are unchanged. See the 2026-12-04 validation record.
+    assert stats["flat_leaves"] == 303_020, "elaborated leaf count drifted"
     assert stats["flat_sequential"] == 6_588, "sequential instance count drifted"
     assert stats["total_models"] == 320, "elaborated model count drifted"
-    assert stats["flat_register_bits"] == 28_246, "register state count drifted"
+    assert stats["flat_register_bits"] == 28_074, "register state count drifted"
     assert stats["flat_register_bits_unknown_instances"] == 0
-    assert stats["flat_memory_instances"] == 25
-    assert stats["flat_memory_bits"] == 6_176
+    assert stats["flat_memory_instances"] == 30
+    assert stats["flat_memory_bits"] == 6_348
+    assert stats["flat_register_bits"] + stats["flat_memory_bits"] == 34_422
 
     banner('Q: "Which modules resolve as blackboxes (undelivered hard '
            'macros), with allow_unknown_designs=True?"')
