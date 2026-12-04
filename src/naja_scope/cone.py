@@ -8,8 +8,10 @@ only. naja-scope no longer hand-rolls the equipotential BFS; it seeds the cone,
 then turns the DAG into a token-bounded summary:
 
 * `getNodeCount()` / `getNodes()` kinds  -> size + counts_by_kind,
+* `getNodes()` internal leaf-cell pins     -> cell_count (unique cells),
 * `getLeaves()`                             -> the stop-at-flops frontier
-  (flops, top ports, opaque black boxes), categorised and bounded,
+  (flops, top ports, opaque black boxes), categorised and bounded, each
+  frontier instance listing the pins the cone reached,
 * the flop frontier grouped by top-level submodule, naming the registers that
   lie OUTSIDE the cone root's own subtree -> the cross-hierarchy answer.
 
@@ -20,6 +22,11 @@ marker — never a full node/edge dump.
 The native cone is intrinsically stop-at-flops (a flop's D->Q is not a
 combinatorial arc), so there is no `stop=none` mode and no traversal cap; size
 bounding is the caller's job and lives here.
+
+Since najaeda 0.8.5 the cone is pin-level: every crossed pin (both ends of a
+cell arc, and hierarchy pins) is its own node, carrying an SNLInstTerm
+occurrence. `node_count`/`counts_by_kind` therefore count pins; `cell_count`
+gives the number of distinct leaf cells crossed.
 """
 
 from __future__ import annotations
@@ -63,11 +70,82 @@ def _port_label(netcomp):
 def _leaf_record(inst, ids) -> dict:
     entry = {"path": snl.path_from_ids(ids), "kind": "instance", "bit": None,
              "label": snl.friendly_label(inst),
-             "model": inst.getModel().getName()}
+             "model": inst.getModel().getName(),
+             "pins": []}
     loc = snl.source_loc(inst)
     if loc:
         entry["src"] = SrcRange.from_loc(loc).to_ref()
     return entry
+
+
+def _seeds(resolved: Resolved, bit):
+    """(occurrence, driver) cone seeds for one bit of the queried object.
+
+    A term (top port, submodule port or leaf-cell pin) is traced
+    directionally from that pin, as naja's pin-level LogicCone does: fanout of
+    a submodule input stays inside the submodule. `driver` is set when the
+    pin itself drives the root (a leaf output or a top input), so a register
+    or opaque cell output, or a top input port, reports itself as the frontier
+    when the cone cannot go further.
+
+    A net names the whole equipotential, so its cone is seeded at every
+    driver (leaf output pins and top input ports), covering loads on both
+    sides of hierarchy boundaries. Undriven nets fall back to the net itself.
+    `driver` is ``(inst_term, ids)`` for a leaf pin, ``(bit_term, None)`` for
+    a top port.
+    """
+    owner = resolved.owner
+    if resolved.kind == "term":
+        occ = snl.seed_occurrence(resolved.kind, owner, bit)
+        if occ is None:
+            return []
+        driver = None
+        if owner.is_top:
+            if bit.getDirection() != snl.DIR_OUTPUT:
+                driver = (bit, None)
+        elif owner.is_leaf():
+            it = occ.getInstTerm()
+            if it is not None and it.getDirection() != snl.DIR_INPUT:
+                driver = (it, snl.occurrence_leaf(occ)[1])
+        return [(occ, driver)]
+    seeds = []
+    eq = snl.build_equipotential(resolved.kind, owner, bit)
+    if eq is not None:
+        for occ in eq.getInstTermOccurrences():
+            it = occ.getInstTerm()
+            inst = it.getInstance()
+            if not inst.getModel().isLeaf() or it.getDirection() == snl.DIR_INPUT:
+                continue
+            ids = list(occ.getPath().getInstanceIDs()) + [inst.getID()]
+            seeds.append((naja.SNLOccurrence(occ.getPath(), it), (it, ids)))
+        for term in eq.getTerms():
+            if term.getDirection() == snl.DIR_OUTPUT:
+                continue
+            seeds.append((naja.SNLOccurrence(term), (term, None)))
+    if not seeds:
+        occ = snl.seed_occurrence(resolved.kind, owner, bit)
+        if occ is not None:
+            seeds.append((occ, None))
+    return seeds
+
+
+def _driver_frontier(driver, add_frontier, add_port):
+    obj, ids = driver
+    if ids is None:
+        add_port(obj)
+        return
+    inst = obj.getInstance()
+    model = inst.getModel()
+    if model.isBlackBox():
+        add_frontier("blackbox", inst, ids, snl.bit_label(obj.getBitTerm()))
+    elif model.isSequential():
+        add_frontier("flop", inst, ids, snl.bit_label(obj.getBitTerm()))
+    # A constant/tie cell with no input arcs is not a frontier.
+
+
+def _pin_sort_key(label: str):
+    name, _, rest = label.partition("[")
+    return (name, int(rest[:-1]) if rest else -1)
 
 
 def _cross_hierarchy(root_path, flops):
@@ -102,39 +180,60 @@ def trace_cone(resolved: Resolved, session, direction: str,
     node_count = 0
     counts_by_kind: Dict[str, int] = {}
     counts_by_model: Dict[str, int] = {}
+    # Distinct crossed leaf cells (hierarchy pins excluded), by id path.
+    cells = set()
     # Frontier deduped across seed bits by identity (path / port label).
     flops: Dict[str, dict] = {}
     blackboxes: Dict[str, dict] = {}
     ports: Dict[str, dict] = {}
 
-    for bit in bits:
-        occ = snl.seed_occurrence(resolved.kind, resolved.owner, bit)
-        if occ is None:
-            continue
-        cone = naja.LogicCone(occ, cone_dir)
-        node_count += cone.getNodeCount()
-        for (_id, _occ, kind, _nx, _pv) in cone.getNodes():
-            counts_by_kind[kind] = counts_by_kind.get(kind, 0) + 1
-        for (_id, leaf_occ, kind, _nx, _pv) in cone.getLeaves():
-            if kind == "ports":
-                nc = leaf_occ.getNetComponent()
-                if nc is None:
-                    continue
-                label = _port_label(nc)
-                ports.setdefault(label, {"port": list(label[:2]), "path": list(label[:2]), "bit": label[2], "kind": "term"})
-                continue
-            inst, ids = snl.occurrence_leaf(leaf_occ)
-            if inst is None:
-                continue
-            rec = _leaf_record(inst, ids)
+    def add_frontier(kind, inst, ids, pin):
+        bucket = flops if kind == "flop" else blackboxes
+        key = tuple(ids)
+        rec = bucket.get(key)
+        if rec is None:
+            rec = bucket[key] = _leaf_record(inst, ids)
             if kind == "flop":
-                if tuple(rec["path"]) not in flops:
-                    flops[tuple(rec["path"])] = rec
-                    counts_by_model[rec["model"]] = (
-                        counts_by_model.get(rec["model"], 0) + 1)
-            else:  # blackbox (opaque leaf cell) or any other un-crossed leaf
-                blackboxes.setdefault(tuple(rec["path"]), rec)
+                counts_by_model[rec["model"]] = (
+                    counts_by_model.get(rec["model"], 0) + 1)
+        if pin not in rec["pins"]:
+            rec["pins"].append(pin)
 
+    def add_port(netcomp):
+        label = _port_label(netcomp)
+        ports.setdefault(label, {"port": list(label[:2]),
+                                 "path": list(label[:2]), "bit": label[2],
+                                 "kind": "term"})
+
+    for bit in bits:
+        for occ, driver in _seeds(resolved, bit):
+            cone = naja.LogicCone(occ, cone_dir)
+            if direction == "fanin" and driver is not None \
+                    and not cone.getRoot()[3]:
+                # The driver itself is the barrier: a register or opaque cell
+                # output, or a top input port. Report it as the frontier.
+                _driver_frontier(driver, add_frontier, add_port)
+            node_count += cone.getNodeCount()
+            for (_id, node_occ, kind, _nx, _pv) in cone.getNodes():
+                counts_by_kind[kind] = counts_by_kind.get(kind, 0) + 1
+                if kind == "internal":
+                    inst, ids, _pin = snl.occurrence_leaf(node_occ)
+                    if inst is not None and inst.getModel().isLeaf():
+                        cells.add(tuple(ids))
+            for (_id, leaf_occ, kind, _nx, _pv) in cone.getLeaves():
+                if kind not in _LEAF_KINDS:
+                    continue
+                if kind == "ports":
+                    nc = leaf_occ.getNetComponent()
+                    if nc is not None:
+                        add_port(nc)
+                    continue
+                inst, ids, pin = snl.occurrence_leaf(leaf_occ)
+                if inst is not None:
+                    add_frontier(kind, inst, ids, pin)
+
+    for rec in list(flops.values()) + list(blackboxes.values()):
+        rec["pins"].sort(key=_pin_sort_key)
     flop_list = sorted(flops.values(), key=lambda r: r["path"])
     bb_list = sorted(blackboxes.values(), key=lambda r: r["path"])
     port_list = sorted(ports.values(), key=lambda r: r["port"])
@@ -146,9 +245,11 @@ def trace_cone(resolved: Resolved, session, direction: str,
         "root": resolved.path, "bit": resolved.bit, "kind": resolved.kind,
         "direction": direction,
         "stop": "flops",  # native cone always stops at flops/ports/black boxes
+        "seed": "pin" if resolved.kind == "term" else "net",
         "seed_bits": len(bits),
         "node_count": node_count,
         "node_count_summed_over_bits": len(bits) > 1,
+        "cell_count": len(cells),
         "counts_by_kind": dict(
             sorted(counts_by_kind.items(), key=lambda kv: -kv[1])),
         "frontier": {

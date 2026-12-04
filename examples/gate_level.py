@@ -53,7 +53,8 @@ def main():
     banner('Q: "What feeds the q1 flop\'s D input (fan-in cone)?"')
     cone = api.trace_cone(['counter2', 'u_ff1', 'D'], "fanin")
     fr = cone["frontier"]
-    print(f"  nodes in cone     : {cone['node_count']}")
+    print(f"  pins in cone      : {cone['node_count']}")
+    print(f"  cells in cone     : {cone['cell_count']}")
     print(f"  by kind           : {cone['counts_by_kind']}")
     # stdcells.lib's DFF carries a ff() group, which najaeda's Liberty
     # constructor resolves into sequential pin roles, so the cone stops at
