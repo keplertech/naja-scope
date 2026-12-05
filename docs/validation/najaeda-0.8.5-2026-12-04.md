@@ -46,7 +46,7 @@ All 41 ports of `ex_stage_i` (main `68f31ec`, RV64), both directions, plus the
 two demo cones, 82 cones in total: old code on 0.8.4 vs 0.3.0 on 0.8.5.
 
 - 72 identical frontier sets.
-- 4 lose one or two registers (`dtlb_miss_o`, `fetch_areq_i`, `fetch_arsp_o`
+- 5 lose one or two registers (`dtlb_miss_o`, `fetch_areq_i`, `fetch_arsp_o`
   fanin; `enable_translation_i`, `fpu_frm_i` fanout): per-bit arcs.
 - `debug_mode_i` (4 registers before) and `dcache_wbuffer_empty_i` (371
   before) fan out to nothing: inside `ex_stage_i` they reach
