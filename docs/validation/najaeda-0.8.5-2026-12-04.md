@@ -40,6 +40,25 @@ CVA6 v5.3.0 RV32 `noc_req_o` fan-in: identical frontier sets (41 flops, 13
 input bits). CVA6 main `68f31ec` RV64 divider `state_d` (80 flops) and
 `noc_req_o` (54 flops, 12 input bits): identical sets.
 
+### Submodule port cones on CVA6
+
+All 41 ports of `ex_stage_i` (main `68f31ec`, RV64), both directions, plus the
+two demo cones, 82 cones in total: old code on 0.8.4 vs 0.3.0 on 0.8.5.
+
+- 72 identical frontier sets.
+- 4 lose one or two registers (`dtlb_miss_o`, `fetch_areq_i`, `fetch_arsp_o`
+  fanin; `enable_translation_i`, `fpu_frm_i` fanout): per-bit arcs.
+- `debug_mode_i` (4 registers before) and `dcache_wbuffer_empty_i` (371
+  before) fan out to nothing: inside `ex_stage_i` they reach
+  `branch_unit_i` and `lsu_i` ports that have no loads. 0.8.4 leaked onto
+  sibling loads of the same net outside the submodule (CSR file, decoder);
+  `kind="net"` gives that whole-net answer (472 registers for
+  `debug_mode_i`).
+- `clk_i` fanout reaches exactly 397 registers, `ex_stage_i`'s total
+  sequential instance count (936 before, across the whole core).
+  `commit_drop_i` drops from 321 to 120 for the same reason. These and
+  `branch_valid_i` exceed the 200-entry list cap; their counts are compared.
+
 ## CVA6
 
 Latest release still v5.3.0 (`2ef1c1b1fca419354920c5487293bc605294904e`).
