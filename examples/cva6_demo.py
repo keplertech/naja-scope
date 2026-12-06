@@ -125,7 +125,7 @@ def main():
     assert tuple(pipeline + ["csr_regfile_i"]) in homes, (
         "expected the divider's next state to be gated by CSR state")
     assert tuple(pipeline + ["issue_stage_i"]) in homes
-    assert any("priv_lvl_q" in f.get("label", "") for f in outside)
+    assert any("priv_lvl_q" in net for f in outside for net in f["output_nets"])
 
     noc_req = [TOP, 'noc_req_o']
     banner(f'Q: "What feeds the top-level output {noc_req}?" '

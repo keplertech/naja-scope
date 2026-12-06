@@ -39,8 +39,11 @@ def _leaf_entry(inst_term, id_list, queried_bit=None) -> dict:
         "bit": None,
         "pin_bit": inst_term.getBitTerm().getBit() if type(inst_term.getBitTerm()).__name__ == "SNLBusTermBit" else None,
         "label": snl.friendly_label(inst),
+        "output_nets": snl.output_net_labels(inst),
         "model": model.getName(),
-        "pin": inst_term.getBitTerm().getName(),
+        "pin": inst_term.getBitTerm().getName() or snl.object_label(inst_term.getBitTerm(), "term"),
+        "term_id": inst_term.getBitTerm().getID(),
+        "pin_path": snl.path_from_ids(id_list) + [snl.object_segment(inst_term.getBitTerm(), "term")],
     }
     try:
         entry["is_sequential"] = model.isSequential()
@@ -65,9 +68,10 @@ def _top_entry(term) -> dict:
             bit = term.getBit()
         except Exception:
             bit = None
-    port = [top_name, term.getName()]
+    port = [top_name, snl.object_segment(term, "term")]
     return {"port": port, "path": port, "kind": "term", "bit": bit,
-            "dir": snl.direction_str(term.getDirection())}
+            "dir": snl.direction_str(term.getDirection()),
+            "label": snl.object_label(term, "term"), "term_id": term.getID()}
 
 
 
@@ -168,6 +172,7 @@ def endpoints(resolved: Resolved, session, want: str, limit: int) -> dict:
 
     out = {
         "object": resolved.path, "bit": resolved.bit, "kind": resolved.kind,
+        "label": snl.object_label(resolved.obj, resolved.kind),
         "bits_queried": len(bits),
         f"leaf_{want}": leaf,
         f"top_{want}": top,

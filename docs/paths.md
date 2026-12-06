@@ -17,6 +17,21 @@ For a scalar literally named `d_in[0]`, use `["u_core", "d_in[0]"]` and omit
 Names containing `/`, `$`, brackets, or spaces remain single elements.
 VHDL generate labels containing dots likewise occupy one element.
 
+Anonymous instances use `#<id>` segments. A final term or net segment can
+also be `#<id>`, looked up on the containing instance's model by id:
+
+```json
+{"path": ["top", "#0", "#0"], "kind": "term"}
+{"path": ["top", "#0", "#1"], "kind": "term", "bit": 1}
+{"path": ["top", "#42"], "kind": "net"}
+```
+
+Use the separate `bit` field for buses; `#1[1]` is a literal name. An unnamed
+bus without a bit is an explicit error. Literal names take precedence over id
+segments. Returned anonymous segments gain additional `#` prefixes if needed
+to avoid a literal name collision. Unknown ids report the failing element.
+Display labels `<pin #id>`, `<net #id>`, and `<#id>` are never parsed as paths.
+
 Missing names report the original zero-based element index, its value,
 the exact parent path, and close names visible at that level.
 
@@ -45,16 +60,21 @@ remain strings. A human display label is never an address accepted as input.
 
 Drivers and loads retain instance descriptors for leaf endpoints, with
 `kind: "instance"` and `bit: null`. `pin` and `pin_bit` identify the endpoint
-pin; `queried_bit` identifies the seed bit. Top endpoints are term descriptors
-with a separate bit field. Unnamed primitive pins have no exact-name address;
-use their containing instance descriptor. `find` omits unnamed terms/nets.
+pin; `queried_bit` identifies the seed bit. `term_id` supplies the pin id,
+and `pin_path` plus `pin_bit` can be passed to `resolve(kind="term")` or
+`get_drivers` to continue a walk. Top endpoints are term descriptors with a
+separate bit field. `find` includes unnamed terms/nets with id segments and
+display labels; select a bit before resolving an unnamed bus.
 
 Cone frontier paths use the same descriptors. `root`, `object`, `port`,
 subtree paths, and example paths are arrays too. Cone `by_subtree` is a list
 of records with `path`, `count`, and `examples`, replacing a string-keyed
 mapping. Examples use actual addressable instance names, including `#id`
 for anonymous instances (additional `#` prefixes disambiguate collisions with
-literal names). The adjacent `label` field remains human-readable.
+literal names). The adjacent `label` is the name or `<#id>` for anonymous
+instances.
+`output_nets` lists up to eight actual output-net display labels, preserving
+register context without inventing an instance name.
 
 ```python
 open_schematic(path=["top", "u_core"])
@@ -70,9 +90,10 @@ annotate_schematic(items=[{
 }])
 ```
 
-Annotations apply to whole instances or ports; non-null bit selections are
-rejected. Schematic selections return an instance descriptor with an array
-path. Nested targets have explicit MCP schemas for `path` and `bit`.
+Annotations apply to instances or terms, with an optional bus bit. Term
+annotations carry `term_id` and the selected `bit` to the schematic viewer;
+named terms also retain `terminal` for display, with the id taking precedence.
+Schematic selections return an instance descriptor with an array path. Nested targets have explicit MCP schemas for `path` and `bit`.
 
 ## Migrating clients
 

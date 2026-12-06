@@ -63,13 +63,14 @@ def _subtree_key(path):
 
 
 def _port_label(netcomp):
-    return (snl.top_design().getName(), netcomp.getName(),
+    return (snl.top_design().getName(), snl.object_segment(netcomp, "term"),
             netcomp.getBit() if type(netcomp).__name__ == "SNLBusTermBit" else None)
 
 
 def _leaf_record(inst, ids) -> dict:
     entry = {"path": snl.path_from_ids(ids), "kind": "instance", "bit": None,
              "label": snl.friendly_label(inst),
+             "output_nets": snl.output_net_labels(inst),
              "model": inst.getModel().getName(),
              "pins": []}
     loc = snl.source_loc(inst)
@@ -203,7 +204,8 @@ def trace_cone(resolved: Resolved, session, direction: str,
         label = _port_label(netcomp)
         ports.setdefault(label, {"port": list(label[:2]),
                                  "path": list(label[:2]), "bit": label[2],
-                                 "kind": "term"})
+                                 "kind": "term", "term_id": netcomp.getID(),
+                                 "label": snl.object_label(netcomp, "term")})
 
     for bit in bits:
         for occ, driver in _seeds(resolved, bit):
@@ -243,6 +245,7 @@ def trace_cone(resolved: Resolved, session, direction: str,
 
     out = {
         "root": resolved.path, "bit": resolved.bit, "kind": resolved.kind,
+        "label": snl.object_label(resolved.obj, resolved.kind),
         "direction": direction,
         "stop": "flops",  # native cone always stops at flops/ports/black boxes
         "seed": "pin" if resolved.kind == "term" else "net",

@@ -19,11 +19,11 @@ def test_assign_glue_is_transparent(tmp_path):
 
     drivers = api.get_drivers(['assign_chain', 'o'])
     assert drivers["leaf_drivers"] == []
-    assert drivers["top_drivers"] == [{"port": ["assign_chain", "i"], "path": ["assign_chain", "i"], "kind": "term", "bit": None, "dir": "input"}]
+    assert drivers["top_drivers"] == [{"port": ["assign_chain", "i"], "path": ["assign_chain", "i"], "kind": "term", "bit": None, "dir": "input", "term_id": 0, "label": "i"}]
 
     loads = api.get_loads(['assign_chain', 'i'])
     assert loads["leaf_loads"] == []
-    assert loads["top_loads"] == [{"port": ["assign_chain", "o"], "path": ["assign_chain", "o"], "kind": "term", "bit": None, "dir": "output"}]
+    assert loads["top_loads"] == [{"port": ["assign_chain", "o"], "path": ["assign_chain", "o"], "kind": "term", "bit": None, "dir": "output", "term_id": 1, "label": "o"}]
 
 
 def test_drivers_of_registered_output_is_ff(uart_session):
@@ -70,9 +70,10 @@ def test_cone_fanin_reaches_ff(uart_session):
     ff = fr["flops"][0]
     assert ff["pins"] == ["Q"]
     # Anonymous lowered flop: addressed by its stable `#id` segment, with a
-    # readable driven-net label alongside.
+    # display label alongside and actual output nets separately.
     assert ff["path"][:2] == ["uart_top", "u_tx"] and ff["path"][2].startswith("#")
-    assert "tx_o" in ff["label"]
+    assert ff["label"] == f"<{ff['path'][-1]}>"
+    assert "tx_o" in ff["output_nets"]
     assert "dff" in ff["model"]
     assert "uart.sv" in ff["src"]
 

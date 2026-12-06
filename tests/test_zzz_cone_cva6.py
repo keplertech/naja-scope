@@ -35,11 +35,10 @@ def test_div_state_cone_crosses_hierarchy(cva6_session):
         assert ['cva6', 'csr_regfile_i'] in ch['outside_root_subtree']['subtrees']
         assert ['cva6', 'issue_stage_i'] in ch['outside_root_subtree']['subtrees']
 
-    # The verified golden registers appear by their readable driven-net label
-    # (the flop instances themselves are anonymous, addressed by `#id`). Reaching
-    # priv_lvl_q (in csr_regfile_i, asserted outside-EX above) is the whole point.
-    flop_labels = " ".join(f.get("label", "") for f in out["frontier"]["flops"])
-    assert "priv_lvl_q" in flop_labels
+    # Anonymous flop labels contain ids; actual output-net labels still verify
+    # that the cone reaches priv_lvl_q in csr_regfile_i outside EX.
+    output_nets = " ".join(n for f in out["frontier"]["flops"] for n in f["output_nets"])
+    assert "priv_lvl_q" in output_nets
     # Submodule prefixes still carry real names in the `#id` paths.
     flop_paths = " ".join(".".join(f["path"]) for f in out["frontier"]["flops"])
     assert "issue_stage_i.i_scoreboard" in flop_paths

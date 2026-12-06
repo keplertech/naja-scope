@@ -24,8 +24,11 @@ def _package():
         # Import the required public entry points so older installations get
         # the same actionable error as a missing optional dependency.
         from naja_schematic import ViewerServer, export_svg, export_png
+        version = tuple(int(n) for n in naja_schematic.__version__.split(".")[:2])
+        if version < (0, 5):
+            raise ImportError("naja-schematic is too old")
     except ImportError as exc:
-        raise ScopeError('Schematic tools require naja-schematic>=0.4.0; '
+        raise ScopeError('Schematic tools require naja-schematic>=0.5.0; '
                          'install "naja-scope[schematic]".') from exc
     return naja_schematic
 
@@ -191,8 +194,6 @@ def annotate_schematic(items):
         if len(matches) != 1 or matches[0].kind != kind:
             raise ScopeError("Each annotation must resolve to one object of the requested kind.")
         resolved = matches[0]
-        if resolved.bit is not None:
-            raise ScopeError("Viewer annotations apply to a whole pin/port; omit the bit select.")
         node = resolved.obj if kind == "instance" else resolved.owner
         severity = item.get("severity", "info")
         if severity not in ("info", "warning", "error"):
@@ -204,7 +205,11 @@ def annotate_schematic(items):
                "id_path": list(node.snlpath.getInstanceIDs()),
                "severity": severity, "message": message, "source": "naja-scope"}
         if kind == "term":
-            out["terminal"] = resolved.obj.getName()
+            out["term_id"] = resolved.obj.getID()
+            if resolved.obj.getName():
+                out["terminal"] = resolved.obj.getName()
+            if resolved.bit is not None:
+                out["bit"] = resolved.bit
         annotations.append(out)
     viewer = _server()
     viewer.annotate(annotations)

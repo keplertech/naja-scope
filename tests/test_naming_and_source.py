@@ -35,14 +35,13 @@ def test_anonymous_instances_get_id_segments(uart_session):
 
 
 def test_friendly_label_is_readable(uart_session):
-    """The registered tx_o flop gets a readable, driven-net-based label even
-    though it carries no SV name."""
+    """An anonymous flop has an id display label, separate from its path."""
     drivers = api.get_drivers(['uart_top', 'tx_o'])
     leaf = drivers["leaf_drivers"]
     assert leaf, drivers
     entry = leaf[0]
     assert entry["path"][0] == "uart_top"
-    assert "tx_o" in entry["label"], entry
+    assert entry["label"] == f"<{entry['path'][-1]}>", entry
 
 
 def test_uniquified_counter_models_exist(uart_session):

@@ -131,7 +131,7 @@ def open_schematic(
 
 @_tool(annotations=SESSION_MUTATION)
 def show_schematic_net(
-    path: Annotated[List[str], Field(description="Exact pin/port names, e.g. ['top', 'u_cpu', 'D']; select a bus bit with bit.")],
+    path: Annotated[List[str], Field(description="Pin/port names or final #<term_id>, e.g. ['top', '#0', '#1']; select a bus bit with bit.")],
     trace: Annotated[bool, Field(description="Draw the combinational fan-in cone back to flops, ports and blackboxes.")] = False,
     add: Annotated[bool, Field(description="Add to existing traces; false clears the drawing first.")] = True,
     color: Annotated[Optional[str], Field(description="Optional trace color, #rrggbb.")] = None,
@@ -162,7 +162,7 @@ def export_schematic(
 
 @_tool(annotations=SESSION_MUTATION)
 def annotate_schematic(
-    items: Annotated[List[AnnotationTarget], Field(description="Up to 200 annotations: path (scope path), kind (instance or term), severity (info, warning, error), message (up to 2000 characters). Whole pins/ports only; [] clears overlays.")],
+    items: Annotated[List[AnnotationTarget], Field(description="Up to 200 annotations: path (scope path), kind (instance or term), severity (info, warning, error), message (up to 2000 characters). Optional bit selects one bus bit; [] clears overlays.")],
 ) -> Dict[str, Any]:
     """Replace schematic annotations on instances or pins/ports. Returns the
     local viewer URL and count. Annotations clear when the design changes."""
@@ -395,7 +395,7 @@ def reset_universe() -> Dict[str, Any]:
 def resolve(
     path: Annotated[
         List[str],
-        Field(description="List of exact names; optional top first. Use the separate bit field."),
+        Field(description="List of exact names or #<id> segments; optional top first. Final term/net #<id> selects by id. Use the separate bit field."),
     ],
     kind: Annotated[
         Optional[Literal["instance", "term", "net"]],
