@@ -17,7 +17,7 @@ from . import cone as cone_mod
 from . import connectivity
 from . import loader
 from . import snl, storage
-from .errors import ScopeError
+from .errors import ResolveError, ScopeError
 from .paging import clamp_limit, paginate
 from .resolve import (MAX_ORIGINS, Resolved, describe, resolve_path,
                       source_origins, source_range, source_ref)
@@ -246,27 +246,25 @@ def find(pattern: List[str], kind: str = "any", limit: Optional[int] = None,
             path = node.path
             if kind in ("net", "any"):
                 for net in node.design.getNets():
-                    n = net.getName()
-                    if not n:
-                        continue
+                    n = snl.object_segment(net, "net")
                     p = path + [n]
                     if matches_name(p):
                         yield {"kind": "net", "path": p, "bit": None,
-                               "width": snl.obj_width(net)}
+                               "width": snl.obj_width(net), "net_id": net.getID(),
+                               "label": snl.object_label(net, "net")}
             if kind in ("port", "any"):
                 for term in node.design.getTerms():
-                    n = term.getName()
-                    if not n:
-                        continue  # unnamed primitive pins have no exact-name address
+                    n = snl.object_segment(term, "term")
                     p = path + [n]
                     if matches_name(p):
                         yield {"kind": "term", "path": p, "bit": None,
-                               "dir": snl.direction_str(term.getDirection())}
+                               "dir": snl.direction_str(term.getDirection()), "term_id": term.getID(),
+                               "label": snl.object_label(term, "term")}
             children = []
             for child in snl.child_nodes(node):
                 if kind in ("instance", "any") and matches_name(child.path):
                     yield {"kind": "instance", "path": child.path, "bit": None,
-                           "model": child.model_name}
+                           "model": child.model_name, "label": snl.friendly_label(child.snl_instance)}
                 # Primitive pins and nets are addressable too.
                 children.append(child)
             stack.extend(reversed(children))
@@ -296,7 +294,8 @@ def get_hierarchy(path: Optional[List[str]] = None, depth: int = 1,
 
     def node(resolved: Resolved, level: int) -> dict:
         inst = resolved.obj
-        out = {"name": inst.name, "model": inst.model_name, "path": resolved.path, "bit": None, "kind": "instance"}
+        out = {"name": inst.name, "model": inst.model_name, "path": resolved.path, "bit": None, "kind": "instance",
+               "label": inst.name if inst.is_top else snl.friendly_label(inst.snl_instance)}
         src = source_ref(resolved, SESSION)
         if src:
             out["src"] = src
@@ -335,12 +334,12 @@ def get_hierarchy(path: Optional[List[str]] = None, depth: int = 1,
 # -- connectivity ---------------------------------------------------------------
 
 def _resolve_single(path: List[str], kinds=("term", "net"), bit=None) -> Resolved:
-    matches = resolve_path(SESSION, path, bit=bit)
     for kind in kinds:
-        for m in matches:
-            if m.kind == kind:
-                return m
-    return matches[0]
+        try:
+            return resolve_path(SESSION, path, kind=kind, bit=bit)[0]
+        except ResolveError:
+            continue
+    return resolve_path(SESSION, path, bit=bit)[0]
 
 
 @serialized

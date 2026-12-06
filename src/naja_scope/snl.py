@@ -198,24 +198,44 @@ def role_str(role) -> Optional[str]:
 # A hierarchical object reference is, canonically, the top design's NLID
 # DesignReference + a vector of instanceIDs (this `#<id>` chain).
 
-_SANITIZE_RE = re.compile(r"\W+")
+def object_segment(obj, kind: str) -> str:
+    """Literal name or collision-safe id segment for a term/net (or its bit)."""
+    if type(obj).__name__ in ("SNLBusTermBit", "SNLBusNetBit"):
+        obj = obj.getBus()
+    if obj.getName():
+        return obj.getName()
+    segment = f"#{obj.getID()}"
+    getter = obj.getDesign().getTerm if kind == "term" else obj.getDesign().getNet
+    while getter(segment) is not None:
+        segment = "#" + segment
+    return segment
 
 
-def _sanitize(name: str) -> str:
-    return _SANITIZE_RE.sub("_", name).strip("_")
+def object_by_segment(design, segment: str, kind: str):
+    """Resolve literal names first, then ids; never interpret display labels."""
+    getter = design.getTerm if kind == "term" else design.getNet
+    named = getter(segment)
+    if named is not None:
+        return named
+    if re.fullmatch(r"#+[0-9]+", segment):
+        value = int(segment.lstrip("#"))
+        if value >= 2**32:
+            return None
+        getter_id = design.getTermByID if kind == "term" else design.getNetByID
+        obj = getter_id(value)
+        if obj is not None and (segment == f"#{value}" or object_segment(obj, kind) == segment):
+            return obj
+    return None
 
 
-def _net_base_name(net) -> str:
-    name = net.getName()
-    if name:
-        return name
-    try:
-        bus = net.getBus()
-        if bus is not None and bus.getName():
-            return f"{bus.getName()}_{net.getBit()}"
-    except Exception:
-        pass
-    return ""
+def object_label(obj, kind: str) -> str:
+    """Display-only term/net label, including a bus bit when selected."""
+    suffix = ""
+    if type(obj).__name__ in ("SNLBusTermBit", "SNLBusNetBit"):
+        suffix = f"[{obj.getBit()}]"
+        obj = obj.getBus()
+    noun = "pin" if kind == "term" else "net"
+    return (obj.getName() or f"<{noun} #{obj.getID()}>") + suffix
 
 
 def inst_segment(inst) -> str:
@@ -232,24 +252,22 @@ def inst_segment(inst) -> str:
 
 
 def friendly_label(inst) -> str:
-    """A readable, display-only label for an instance, derived from its driven
-    output net (`count_0_dffrn` for the FF driving count[0]). Not unique and not
-    an address — computed lazily for surfaced objects only."""
-    name = inst.getName()
-    if name:
-        return name
-    model = inst.getModel().getName() or "u"
-    base = model[5:] if model.startswith("naja_") else model
+    """Display-only instance name or anonymous id label."""
+    return inst.getName() or f"<#{inst.getID()}>"
+
+
+def output_net_labels(inst, limit=8):
+    """Bounded display labels of actual output nets, separate from identity."""
+    labels = []
     for it in inst.getInstTerms():
-        if it.getBitTerm().getDirection() != DIR_OUTPUT:
+        if it.getDirection() != DIR_OUTPUT or it.getNet() is None:
             continue
-        net = it.getNet()
-        if net is None:
-            continue
-        netname = _sanitize(_net_base_name(net))
-        if netname:
-            return f"{netname}_{base}"
-    return base
+        label = object_label(it.getNet(), "net")
+        if label not in labels:
+            labels.append(label)
+            if len(labels) >= limit:
+                break
+    return labels
 
 
 def instance_by_segment(design, segment: str):
@@ -598,7 +616,5 @@ def occurrence_leaf(occ):
 
 
 def bit_label(bit_term) -> str:
-    """`Q` for a scalar term, `Q[3]` for a bus-term bit."""
-    if type(bit_term).__name__ == "SNLBusTermBit":
-        return f"{bit_term.getBus().getName()}[{bit_term.getBit()}]"
-    return bit_term.getName() or f"#{bit_term.getID()}"
+    """Display label for a scalar term or bus-term bit."""
+    return object_label(bit_term, "term")

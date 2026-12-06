@@ -285,6 +285,13 @@ resolve(path=["a", "b"])  # b inside a
 find(pattern=["**", "*state*"], kind="net")
 ```
 
+Anonymous instances use a `#<id>` segment. Terms and nets also accept a final
+`#<id>` segment: `resolve(["top", "#0", "#1"], kind="term", bit=1)`
+selects bit 1 of term id 1 on instance id 0. Use the separate `bit` argument;
+`"#1[1]"` remains a literal name. Unnamed buses require a bit selection.
+Display labels `<pin #id>`, `<net #id>` and `<#id>` are never addresses.
+Connectivity endpoints include `pin_path` and `pin_bit` for continuing a walk.
+
 Each element is literal: no splitting, unescaping, or bracket parsing.
 Copy returned `path`, `bit`, and `kind` into `resolve` to select the same
 object. See [the path contract](docs/paths.md) for migration details.
@@ -325,7 +332,7 @@ RISC-V SoC — see [`examples/core_v_mcu_demo.sh`](examples/core_v_mcu_demo.sh))
 
 ## Optional browser schematic
 
-Requires **naja-schematic 0.4.x**:
+Requires **naja-schematic 0.5.x**:
 
 ```bash
 pip install "naja-scope[schematic]"
@@ -337,8 +344,7 @@ Restart the MCP server after installation. Load a design as usual, then use:
   the instance. Omit `path` for the top. Anonymous `#id` instances are supported.
 - `annotate_schematic(items=[{"path": ["top", "u_cpu"], "message": "Check reset",
   "severity": "warning"}])`: replaces the overlay. Use `kind="term"` with a
-  pin/port path to annotate that terminal; annotations apply to the whole port,
-  not individual bus bits. Pass `items=[]` to clear. At most 200 annotations,
+  pin/port path to annotate that terminal, with `bit` to select a bus bit. Pass `items=[]` to clear. At most 200 annotations,
   each with at most 2000 message characters.
 - `get_schematic_selection()`: returns the last clicked instance as a regular
   naja-scope path, usable with source and hierarchy queries. For a module card,

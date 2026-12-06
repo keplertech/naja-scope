@@ -89,7 +89,8 @@ def _ports(design) -> List[dict]:
     ports = []
     for bus in design.getBusTerms():
         ports.append({
-            "name": bus.getName(),
+            "name": snl.object_label(bus, "term"),
+            "term_id": bus.getID(), "segment": snl.object_segment(bus, "term"),
             "dir": _dir_str(bus.getDirection()),
             "msb": bus.getMSB(),
             "lsb": bus.getLSB(),
@@ -99,7 +100,8 @@ def _ports(design) -> List[dict]:
         if type(bit).__name__ == "SNLBusTermBit":
             continue
         ports.append({
-            "name": bit.getName(),
+            "name": snl.object_label(bit, "term"),
+            "term_id": bit.getID(), "segment": snl.object_segment(bit, "term"),
             "dir": _dir_str(bit.getDirection()),
             "width": 1,
         })

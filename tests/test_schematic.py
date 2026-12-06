@@ -103,6 +103,7 @@ def test_focus_selection_annotations_and_reset(viewer):
         diagnosis = receive(ws, "diagnosis_response")
         assert diagnosis["items"][0]["id_path"] == [anonymous]
         assert diagnosis["items"][1]["terminal"] == "A"
+        assert diagnosis["items"][1]["term_id"] == 0
         api.annotate_schematic([])
         assert receive(ws, "diagnosis_response")["items"] == []
         api.reset_universe()

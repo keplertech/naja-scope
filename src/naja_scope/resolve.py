@@ -23,7 +23,7 @@ def validate_path(path: List[str]) -> List[str]:
 class Resolved:
     kind: str                  # "instance" | "term" | "net"
     obj: object                # snl.InstNode | raw SNL term/net (bit if selected)
-    path: List[str]            # canonical exact names including top
+    path: List[str]            # literal names/id segments including top
     owner: snl.InstNode        # InstNode owning the term/net (or the parent)
     bit: Optional[int] = None  # explicit bit select, if any
 
@@ -40,6 +40,7 @@ def describe(resolved: Resolved, session=None) -> dict:
     out = {"kind": resolved.kind, "path": resolved.path, "bit": resolved.bit}
     obj = resolved.obj
     if resolved.kind == "instance":
+        out["label"] = obj.name if obj.is_top else snl.friendly_label(obj.snl_instance)
         out["model"] = obj.model_name
         out["is_leaf"] = obj.is_leaf()
         if obj.is_leaf():
@@ -54,6 +55,9 @@ def describe(resolved: Resolved, session=None) -> dict:
             out["role"] = role
     elif resolved.kind == "net":
         out["width"] = snl.obj_width(obj)
+    if resolved.kind in ("term", "net"):
+        out["label"] = snl.object_label(obj, resolved.kind)
+        out[f"{resolved.kind}_id"] = obj.getID()
     src = source_ref(resolved, session)
     if src:
         out["src"] = src
@@ -102,13 +106,11 @@ def _level_names(node: snl.InstNode, cap: int = _MAX_SUGGESTION_SCAN):
         if len(children) >= cap:
             break
     for term in node.design.getTerms():
-        terms.append(term.getName())
+        terms.append(snl.object_segment(term, "term"))
         if len(terms) >= cap:
             break
     for net in node.design.getNets():
-        name = net.getName()
-        if name:  # anonymous nets have no addressable name
-            nets.append(name)
+        nets.append(snl.object_segment(net, "net"))
         if len(nets) >= cap:
             break
     return children, terms, nets
@@ -151,11 +153,16 @@ def resolve_path(session, path: List[str], kind: Optional[str] = None,
         if child is not None and bit is None:
             matches.append(Resolved("instance", child, child.path, node))
         if last:
-            for obj_kind, getter, picker in (
-                    ("term", node.design.getTerm, snl.term_bit),
-                    ("net", node.design.getNet, snl.net_bit)):
-                obj = getter(name)
+            for obj_kind, picker in (("term", snl.term_bit), ("net", snl.net_bit)):
+                if kind not in (None, obj_kind):
+                    continue
+                obj = snl.object_by_segment(node.design, name, obj_kind)
                 if obj is not None:
+                    if (bit is None and not obj.getName()
+                            and type(obj).__name__ in ("SNLBusTerm", "SNLBusNet")):
+                        if matches and kind is None:
+                            continue
+                        raise ScopeError(f"{snl.object_label(obj, obj_kind)} is an unnamed bus; select a bit with bit.")
                     if bit is not None:
                         # Scalar names, including brackets, never imply bus bits.
                         if type(obj).__name__ not in ("SNLBusTerm", "SNLBusNet"):
