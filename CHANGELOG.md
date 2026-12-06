@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1
+
+- Address unnamed terms and nets with final `#<id>` path segments. Use the
+  separate `bit` field for bus selections; unnamed buses require a bit.
+- Pass pin ids to schematic traces, exports and annotations. Annotations
+  support bus bits and retain terminal names when available.
+- Require naja-schematic >=0.5.0,<0.6 for the optional schematic extra.
+- Return `<pin #id>`, `<net #id>` and `<#id>` display labels, reusable
+  connectivity `pin_path`/`pin_bit` references, and term/net ids. Keep actual
+  output-net labels in `output_nets`, separate from instance display labels.
+- Include unnamed terms/nets in searches and preserve literal-name collisions.
+- Check demo privilege-state dependencies using actual output nets.
+
 ## 0.3.0
 
 - Require najaeda >=0.8.5.
