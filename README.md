@@ -283,6 +283,8 @@ resolve(path=["u_core", "d_in[0]"], kind="term")  # literal scalar name
 resolve(path=["a.b"])       # one instance named a.b
 resolve(path=["a", "b"])  # b inside a
 find(pattern=["**", "*state*"], kind="net")
+find(model_pattern="tc_sram_wrapper", leaf=True)
+get_model_inventory(limit=20)
 ```
 
 Anonymous instances use a `#<id>` segment. Terms and nets also accept a final

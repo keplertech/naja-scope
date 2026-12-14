@@ -8,6 +8,7 @@ import contextlib
 import fnmatch
 import io
 import os
+from collections import Counter, defaultdict
 from typing import List, Optional, Union
 
 from najaeda import naja
@@ -20,7 +21,7 @@ from . import snl, storage
 from .errors import ResolveError, ScopeError
 from .paging import clamp_limit, paginate
 from .resolve import (MAX_ORIGINS, Resolved, describe, resolve_path,
-                      source_origins, source_range, source_ref)
+                      source_origins, source_range, source_ref, validate_path)
 from .session import SESSION
 from .source_index import read_source_lines
 from .runtime import serialized, design_mutation
@@ -214,15 +215,50 @@ def resolve(path: List[str], kind: Optional[str] = None,
             "truncated": len(matches) > limit}
 
 
+def _instance_match(node, source_model):
+    names = [inst.getName() for inst in node.snlpath.getInstances()]
+    # Kepler resolves by literal name, with slash and backslash escaped.
+    boundary_path = ("/".join(name.replace("\\", "\\\\").replace("/", "\\/")
+                              for name in names) if all(names) else None)
+    parameters = {param.getName(): param.getValue()
+                  for param in node.design.getParameters()}
+    parameters.update((param.getName(), param.getValue())
+                      for param in node.snl_instance.getInstParameters())
+    return {
+        "kind": "instance", "path": node.path, "bit": None,
+        "model": node.model_name, "source_model": source_model(node.design),
+        "parameters": parameters, "is_leaf": node.is_leaf(),
+        "id_path": list(node.snlpath.getInstanceIDs()), "boundary_path": boundary_path,
+        "label": snl.friendly_label(node.snl_instance),
+    }
+
+
 @serialized
-def find(pattern: List[str], kind: str = "any", limit: Optional[int] = None,
-         cursor: Optional[str] = None) -> dict:
-    """DFS over exact-name levels using per-element globs and recursive **."""
+def find(pattern: Optional[List[str]] = None, kind: str = "any",
+         limit: Optional[int] = None, cursor: Optional[str] = None, *,
+         model_pattern: Optional[str] = None, exact_model: bool = False,
+         scope: Optional[List[str]] = None, leaf: Optional[bool] = None) -> dict:
+    """Find objects by path glob or instances by model glob.
+
+    Example: find(model_pattern="tc_sram_wrapper", scope=["i_cva6"]).
+    """
     if kind not in ("instance", "net", "port", "module", "any"):
         raise ScopeError("kind must be instance|net|port|module|any.")
-    top = SESSION.require_top()
-    from .resolve import validate_path
-    validate_path(pattern)
+    instance_filter = model_pattern is not None or scope is not None or leaf is not None
+    if instance_filter:
+        if kind not in ("any", "instance"):
+            raise ScopeError("model_pattern, scope, and leaf require instance search.")
+        kind = "instance"
+    if exact_model and model_pattern is None:
+        raise ScopeError("exact_model requires model_pattern.")
+    if model_pattern is not None and (not isinstance(model_pattern, str) or not model_pattern):
+        raise ScopeError("model_pattern must be a non-empty glob string.")
+    if pattern is None and not instance_filter and kind != "instance":
+        raise ScopeError("Provide a path pattern or select instance search.")
+    pattern = ["**"] if pattern is None else validate_path(pattern)
+    root = (SESSION.require_top() if scope is None else
+            resolve_path(SESSION, scope, kind="instance")[0].obj)
+
     def match_elements(names, pats):
         if not pats:
             return not names
@@ -234,13 +270,27 @@ def find(pattern: List[str], kind: str = "any", limit: Optional[int] = None,
         # Patterns may include the top level or start directly beneath it.
         return match_elements(path, pattern) or match_elements(path[1:], pattern)
 
+    def matches_model(child):
+        if model_pattern is None:
+            return True
+        name = child.model_name if exact_model else source_model(child.design)
+        return fnmatch.fnmatchcase(name, model_pattern)
+
+    source_names = {}
+
+    def source_model(design):
+        key = design.getNLID()
+        if key not in source_names:
+            source_names[key] = snl.source_model_name(design)
+        return source_names[key]
+
     def walk():
         if kind in ("module", "any"):
             for design in snl.iter_designs():
                 name = design.getName()
                 if match_elements([name], pattern):
                     yield {"kind": "module", "name": name}
-        stack = [top]
+        stack = [root]
         while stack:
             node = stack.pop()
             path = node.path
@@ -262,21 +312,79 @@ def find(pattern: List[str], kind: str = "any", limit: Optional[int] = None,
                                "label": snl.object_label(term, "term")}
             children = []
             for child in snl.child_nodes(node):
-                if kind in ("instance", "any") and matches_name(child.path):
-                    yield {"kind": "instance", "path": child.path, "bit": None,
-                           "model": child.model_name, "label": snl.friendly_label(child.snl_instance)}
+                if (kind in ("instance", "any") and matches_model(child)
+                        and matches_name(child.names)
+                        and (leaf is None or child.is_leaf() == leaf)):
+                    yield child
                 # Primitive pins and nets are addressable too.
                 children.append(child)
             stack.extend(reversed(children))
 
-    page, envelope = paginate(walk(), limit=clamp_limit(limit, default=20),
+    matches = walk()
+    totals = {}
+    if kind == "instance":
+        matches = sorted(matches, key=lambda node: node.names)
+        totals["total"] = len(matches)
+    page, envelope = paginate(matches, limit=clamp_limit(limit, default=20),
                                cursor=cursor)
-    out = {"pattern": pattern, "kind": kind, "matches": page, **envelope}
-    if not page and cursor is None and SESSION.intent_available:
+    page = [_instance_match(item, source_model) if isinstance(item, snl.InstNode)
+            else item for item in page]
+    out = {"pattern": pattern, "kind": kind, "matches": page, **totals, **envelope}
+    if not page and cursor is None and not instance_filter and SESSION.intent_available:
         hint = SESSION.intent.search_hint(pattern[-1]) if pattern else None
         if hint:
             out["hint"] = hint
     return out
+
+
+@serialized
+def get_model_inventory(path: Optional[List[str]] = None, limit: Optional[int] = None,
+                        cursor: Optional[str] = None) -> dict:
+    """Count descendant instances by source model and elaborated variant.
+
+    Example: get_model_inventory(path=["i_cva6"], limit=20).
+    """
+    root = (SESSION.require_top() if path is None else
+            resolve_path(SESSION, path, kind="instance")[0].obj)
+    # Count direct child models once per parent model. Propagate occurrence
+    # counts in reverse postorder, with every parent visited before its children.
+    designs = {}
+    children = {}
+    postorder = []
+
+    def visit(design):
+        key = design.getNLID()
+        if key not in designs:
+            designs[key] = design
+            children[key] = Counter(visit(inst.getModel()) for inst in design.getInstances())
+            postorder.append(key)
+        return key
+
+    root_key = visit(root.design)
+    counts = Counter({root_key: 1})
+    for key in reversed(postorder):
+        for child, count in children[key].items():
+            counts[child] += counts[key] * count
+    counts[root_key] -= 1
+
+    groups = defaultdict(Counter)
+    for key, count in counts.items():
+        if count:
+            design = designs[key]
+            groups[snl.source_model_name(design)][design.getName()] += count
+    page, envelope = paginate(sorted(groups), limit=clamp_limit(limit, default=20),
+                              cursor=cursor)
+    return {
+        "path": root.path, "total_models": len(groups),
+        "total_instances": sum(counts.values()),
+        "models": [
+            {"source_model": name, "instance_count": sum(groups[name].values()),
+             "variants": [{"model": variant, "instance_count": count}
+                          for variant, count in sorted(groups[name].items())]}
+            for name in page
+        ],
+        **envelope,
+    }
 
 
 @serialized

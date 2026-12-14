@@ -418,9 +418,9 @@ def resolve(
 @_tool(annotations=READ_ONLY)
 def find(
     pattern: Annotated[
-        List[str],
-        Field(description="List of per-element case-sensitive globs. Use ** for recursive descent; optional top first."),
-    ],
+        Optional[List[str]],
+        Field(description="Per-element case-sensitive path globs, starting at or below the top. Use ** for recursive descent. Omit for all names in an instance search."),
+    ] = None,
     kind: Annotated[
         Literal["instance", "net", "port", "module", "any"],
         Field(description="Restrict results to one design-object kind, or any."),
@@ -434,15 +434,54 @@ def find(
         Field(description="Opaque next_cursor from the previous response; "
                           "omit for the first page."),
     ] = None,
+    *,
+    model_pattern: Annotated[
+        Optional[str],
+        Field(description="Case-sensitive model-name glob. Matches the original HDL name by default and combines with the path pattern."),
+    ] = None,
+    exact_model: Annotated[
+        bool,
+        Field(description="Match model_pattern against the exact elaborated model name, including any specialization suffix."),
+    ] = False,
+    scope: Annotated[
+        Optional[List[str]],
+        Field(description="Literal instance path. Search only its descendants; path patterns still start at or below the design top."),
+    ] = None,
+    leaf: Annotated[
+        Optional[bool],
+        Field(description="True for leaves, false for hierarchical instances, null for both."),
+    ] = None,
 ) -> Dict[str, Any]:
-    """Search case-sensitive object names across the loaded design with a glob.
-    Use this when an exact path is unknown; use resolve once a path is known or
-    get_hierarchy to browse structure. Use ["**", "*state*"] to search
-    names at any depth. Each glob matches exactly one name; ** matches zero or more levels.
-    Parameters and package members are source intent: use get_intent.
-    Returns typed descriptors in `matches` plus
-    `count`, `has_more`, and an opaque `next_cursor` for pagination."""
-    return api.find(pattern, kind, limit, cursor)
+    """Search by object path or instance model. Examples: pattern=["**","*state*"]
+    or model_pattern="tc_sram_wrapper". A model, scope, or leaf filter selects
+    instances. Instance searches sort by path and return `total` across pages.
+    Instance records include `source_model`, elaborated `model`, parameters,
+    `is_leaf`, schematic `id_path`, and Kepler `boundary_path` when named.
+    Use `next_cursor` to continue or get_model_inventory to discover models."""
+    return api.find(pattern, kind, limit, cursor, model_pattern=model_pattern,
+                    exact_model=exact_model, scope=scope, leaf=leaf)
+
+
+@_tool(annotations=READ_ONLY)
+def get_model_inventory(
+    path: Annotated[
+        Optional[List[str]],
+        Field(description="Literal instance path; omit to count all descendants of the design top."),
+    ] = None,
+    limit: Annotated[
+        Optional[int],
+        Field(description="Source model groups per page; defaults to 20 and is capped at 200."),
+    ] = None,
+    cursor: Annotated[
+        Optional[str],
+        Field(description="Opaque next_cursor from the previous response."),
+    ] = None,
+) -> Dict[str, Any]:
+    """List source model names and instance counts, with elaborated variants
+    and their counts under each. Example: get_model_inventory(path=["i_cva6"]).
+    Counts include leaf and hierarchical descendants. Use find(model_pattern=...)
+    for their paths."""
+    return api.get_model_inventory(path, limit, cursor)
 
 
 @_tool(annotations=READ_ONLY)
