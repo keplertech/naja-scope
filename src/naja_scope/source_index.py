@@ -2,16 +2,15 @@
 """Source range value type.
 
 A netlist object's HDL origin is read on demand from its raw SNL source
-references wherever a tool needs it — no prebuilt
-index, no eager netlist walk. This module is just the small `SrcRange`
-value object that carries one `file:start-end` span. (An earlier version walked
-every design at load/snapshot time to build a name-keyed index; that pass was
-removed once `getSourceLoc()` proved cheap and snapshot-stable per object.)
+references wherever a tool needs it. `SrcRange` carries a
+`file:start-end` span. Source evidence for an unloaded net is checked on
+demand, using the declaration and model ranges as bounds.
 """
 
 from __future__ import annotations
 
 import gzip
+import re
 from dataclasses import dataclass
 from typing import List, Tuple
 
@@ -50,3 +49,52 @@ class SrcRange:
     def from_loc(loc: Tuple[str, int, int, int, int]) -> "SrcRange":
         # loc is snl.source_loc order: (file, line, end_line, column, end_column)
         return SrcRange(*loc)
+
+
+def sv_condition_reads(session, name: str, declaration: SrcRange, module: SrcRange) -> dict:
+    """Find source-backed simple SV conditions, declining ambiguous names.
+
+    The retained AST binding exposes symbols but no reference visitor. Only
+    recognize an unqualified identifier used as the entire if condition, and
+    require every other occurrence in the model to be the recorded declaration
+    or a plain assignment target. In particular, shadow declarations, macros
+    involving the name, and unsupported uses make the evidence insufficient.
+    """
+    if not re.fullmatch(r"[a-zA-Z_][\w$]*", name, re.ASCII):
+        return {}
+    path = session.find_source_file(module.file)
+    if path is None or not re.search(r"\.s?v(?:h)?(?:\.gz)?$", path):
+        return {}
+    try:
+        lines = read_source_lines(path)
+    except (OSError, EOFError):
+        return {}
+    if not 0 < module.line <= declaration.line <= module.end_line <= len(lines):
+        return {}
+    body = "".join(lines[module.line - 1:module.end_line])
+    # Keep line/column offsets while ignoring comments and string literals.
+    body = re.sub(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"',
+                  lambda m: re.sub(r"[^\n]", " ", m[0]), body)
+    token = re.compile(r"(?<![\w$])" + re.escape(name) + r"(?![\w$])")
+    targets = re.compile(r"\s*(?:assign\s+)?" + re.escape(name) + r"\s*(?:<=|=(?!=))")
+    conditions = re.compile(r"(?P<indent>\s*)(?:else\s+)?if\s*\(\s*!?\s*(?P<name>"
+                            + re.escape(name) + r")\s*\)")
+    reads = {}
+    declared = False
+    for line_no, line in enumerate(body.splitlines(), module.line):
+        matches = list(token.finditer(line))
+        if not matches:
+            continue
+        if len(matches) != 1:
+            return {}
+        start = matches[0].start()
+        if line_no == declaration.line and start + 1 == declaration.column:
+            declared = True
+            continue
+        if targets.match(line):
+            continue
+        condition = conditions.match(line)
+        if not condition or condition.start("name") != start:
+            return {}
+        reads[line_no] = (condition.end("indent") + 1, lines[line_no - 1].strip()[:200])
+    return reads if declared else {}

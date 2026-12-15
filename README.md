@@ -229,6 +229,40 @@ hierarchy queries can still exceed a client's inline output cap.
 These defaults change benchmark token counts; record the naja-scope version
 when comparing runs across this change.
 
+## Interpreting connectivity and cones
+
+`trace_cone`, `get_drivers`, and `get_loads` return `seed_status`, `note`,
+and `seed_diagnostics` in Python and MCP. Each diagnostic gives the original
+bit index and its `driver_count` and `load_count` in the elaborated netlist.
+Counts include assign pins and top-level ports across hierarchy. They describe
+the seed's electrical connection before alias recovery. Use `kind="net"`
+when a net and a directional pin share a name.
+
+| Status | Meaning |
+| --- | --- |
+| `ok` | The query reached connectivity in the requested direction. |
+| `no_loads` | The elaborated bit has zero loads and no downstream endpoint was recovered. |
+| `no_drivers` | The elaborated bit has zero drivers and no upstream endpoint was recovered. |
+| `constant` | The bit has a known constant value. |
+| `port_only` | The bit's electrical endpoints are exclusively top-level ports. |
+| `aliased` | The query found endpoints through an assign or an identity buffer. |
+| `no_path` | The electrical counts are nonzero in the requested direction, but the query reached no endpoint or combinational arc. |
+| `mixed` | Bus bits have different statuses. This value appears only in the summary. |
+
+`note` explains each non-`ok` result. An `aliased` bit includes the
+`alias_chain` with net and cell paths, and `alias_endpoints` reached through
+that chain. Alias recovery visits at most 64 net bits per seed and sets
+`alias_truncated` if it reaches the cap. A pass-through that leads only to
+other dead ends leaves the original zero-load or zero-driver status.
+
+For `no_loads`, check the listed `drivers` and any `rtl_reads` before
+reasoning about the RTL signal. Source-linked read evidence currently covers
+simple SystemVerilog `if` conditions with an unambiguous identifier and
+matching elaborated cell source ranges. A listed cell can include a
+`follow_up` query for its output pin. The raw retained AST API does not expose
+a complete reference search, so absence of `rtl_reads` conveys no conclusion
+about the RTL.
+
 ## Content comparison
 
 `get_content_hash()` returns a versioned SHA-256 of the top model and its
@@ -421,6 +455,15 @@ The full test suite runs against a plain `pip install` of `najaeda` — no nativ
 build required. The CVA6 cross-hierarchy cone regression
 (`tests/test_zzz_cone_cva6.py`) is slow and skips automatically unless a CVA6
 snapshot is present.
+
+To run the `profile_perf32_obi` regression, point
+`NAJA_SCOPE_CVA6_PERF32_REPO` at a prepared CVA6 checkout with its pinned
+dependencies and run `pytest -q tests/test_zzz_seed_cva6.py`. The test loads
+`cva6_example_obi` and resolves the LSU by model before querying
+`data_misaligned`. With CVA6 commit `af70530a7e9db1bb3facfb978321e54b677df841`
+and najaeda 0.8.10, the bit has one `naja_mux2__w1` driver and zero loads.
+The query reports `no_loads` and the read in `load_store_unit.sv:710`,
+including source-linked exception logic and a follow-up cone query.
 
 CI tests every supported Python version on Linux x86_64, plus native platform
 lanes for Linux x86_64/aarch64, macOS x86_64/arm64, and Windows x86_64. The

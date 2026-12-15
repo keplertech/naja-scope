@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import List
 
-from . import snl
+from . import seed, snl
 from .errors import ScopeError
 from .resolve import Resolved
 from .source_index import SrcRange
@@ -75,9 +75,8 @@ def _top_entry(term) -> dict:
 
 
 
-def _constant_assign_driver(resolved: Resolved, bit, queried_bit,
-                            value: str):
-    """Render the adjacent assign while the main equipotential omits glue.
+def _constant_assign_driver(resolved: Resolved, bit):
+    """Find the adjacent assign while the main equipotential omits glue.
 
     TraverseAssigns propagates the constant type but intentionally leaves the
     assign occurrence out of its endpoint set.  A Standard equipotential gives
@@ -87,88 +86,71 @@ def _constant_assign_driver(resolved: Resolved, bit, queried_bit,
         resolved.kind, resolved.owner, bit, traverse_assigns=False)
     if eq is None:
         return None
-    for occ in eq.getInstTermOccurrences():
-        inst_term = occ.getInstTerm()
-        inst = inst_term.getInstance()
-        if (not inst.getModel().isAssign()
-                or inst_term.getDirection() == snl.DIR_INPUT):
-            continue
-        ids = list(occ.getPath().getInstanceIDs())
-        ids.append(inst.getID())
-        entry = _leaf_entry(inst_term, ids, queried_bit)
-        entry["constant"] = value
-        return entry
+    for inst_term, ids in snl.equi_leaf_occurrences(eq):
+        if inst_term.getDirection() != snl.DIR_INPUT and inst_term.getInstance().getModel().isAssign():
+            return inst_term, ids
     return None
+
+
+def _endpoints(eq, want):
+    leaf_exclude = snl.DIR_INPUT if want == "drivers" else snl.DIR_OUTPUT
+    top_exclude = snl.DIR_OUTPUT if want == "drivers" else snl.DIR_INPUT
+    for pin, ids in snl.equi_leaf_occurrences(eq):
+        if pin.getDirection() != leaf_exclude:
+            yield pin, ids
+    for port in snl.equi_top_terms(eq):
+        if port.getDirection() != top_exclude:
+            yield port, None
 
 
 def endpoints(resolved: Resolved, session, want: str, limit: int) -> dict:
     """want is 'drivers' or 'loads'. Walks all bits, dedupes, caps at limit."""
     bits = _bits_of(resolved)
-    # Leaf-side: drivers exclude pure inputs; loads exclude pure outputs.
-    leaf_exclude = snl.DIR_INPUT if want == "drivers" else snl.DIR_OUTPUT
-    # Top-side ports: a top input drives the net; a top output reads it.
-    top_exclude = snl.DIR_OUTPUT if want == "drivers" else snl.DIR_INPUT
-
     leaf, top, seen = [], [], set()
     eq_size = None
     truncated = False
-    for bit in bits:
-        queried_bit = None
-        if type(bit).__name__ in ("SNLBusNetBit", "SNLBusTermBit"):
-            try:
-                queried_bit = bit.getBit()
-            except Exception:
-                pass
+    diagnostics = []
+    for bit, info, recovery in seed.diagnose_bits(resolved, bits, want, session):
+        diagnostics.append(info)
+        queried_bit = info["bit"]
         eq = snl.build_equipotential(resolved.kind, resolved.owner, bit)
-        if eq is None:
-            continue
-        if eq_size is None and len(bits) == 1:
+        if eq is not None and len(bits) == 1:
             eq_size = snl.equi_size(eq, EQ_SIZE_CAP)
-        for occ in eq.getInstTermOccurrences():
-            it = occ.getInstTerm()
-            inst = it.getInstance()
-            if not inst.getModel().isLeaf():
-                continue
-            if it.getDirection() == leaf_exclude:
-                continue
-            ids = list(occ.getPath().getInstanceIDs())
-            ids.append(inst.getID())
-            entry = _leaf_entry(it, ids, queried_bit)
-            key = (tuple(entry["path"]), entry["pin"], entry["pin_bit"])
+
+        if info["seed_status"] == "aliased":
+            pins = recovery.endpoints
+        elif eq is None or (resolved.kind == "net" and info["seed_status"] == "no_" + want):
+            pins = []
+        else:
+            pins = _endpoints(eq, want)
+
+        reached = False
+        for pin, ids in pins:
+            reached = True
+            key = seed.pin_key((pin, ids))
             if key in seen:
                 continue
             seen.add(key)
-            if len(leaf) >= limit:
+            bucket = top if ids is None else leaf
+            if len(bucket) >= limit:
                 truncated = True
-                break
-            leaf.append(entry)
-        if want == "drivers" and not truncated:
-            value = snl.equipotential_constant_value(eq)
-            entry = (_constant_assign_driver(
-                resolved, bit, queried_bit, value) if value is not None
-                else None)
-            if entry is not None:
-                key = (tuple(entry["path"]), entry["pin"], entry["pin_bit"])
+            else:
+                bucket.append(_top_entry(pin) if ids is None else _leaf_entry(pin, ids, queried_bit))
+        if want == "drivers" and info["seed_status"] == "constant":
+            pin = _constant_assign_driver(resolved, bit)
+            if pin is not None:
+                reached = True
+                key = seed.pin_key(pin)
                 if key not in seen:
                     seen.add(key)
                     if len(leaf) >= limit:
                         truncated = True
                     else:
+                        entry = _leaf_entry(*pin, queried_bit)
+                        entry["constant"] = info["constant"]
                         leaf.append(entry)
-        for term in eq.getTerms():
-            if term.getDirection() == top_exclude:
-                continue
-            entry = _top_entry(term)
-            key = ("top", tuple(entry["port"]), entry["bit"])
-            if key in seen:
-                continue
-            seen.add(key)
-            if len(top) >= limit:
-                truncated = True
-                break
-            top.append(entry)
-        if truncated:
-            break
+        if not reached and info["seed_status"] == "ok":
+            info.update(seed_status="no_path", note=seed.NOTES["no_path"])
 
     out = {
         "object": resolved.path, "bit": resolved.bit, "kind": resolved.kind,
@@ -177,6 +159,7 @@ def endpoints(resolved: Resolved, session, want: str, limit: int) -> dict:
         f"leaf_{want}": leaf,
         f"top_{want}": top,
         "truncated": truncated,
+        **seed.summarize(diagnostics),
     }
     if eq_size is not None:
         out["equipotential_size"] = eq_size
