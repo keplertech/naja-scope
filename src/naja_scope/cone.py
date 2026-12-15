@@ -35,7 +35,7 @@ from typing import Dict, List
 
 from najaeda import naja
 
-from . import snl
+from . import seed, snl
 from .errors import ScopeError
 from .resolve import Resolved
 from .source_index import SrcRange
@@ -79,7 +79,7 @@ def _leaf_record(inst, ids) -> dict:
     return entry
 
 
-def _seeds(resolved: Resolved, bit):
+def _seeds(resolved: Resolved, bit, *, traverse_assigns=True):
     """(occurrence, driver) cone seeds for one bit of the queried object.
 
     A term (top port, submodule port or leaf-cell pin) is traced
@@ -110,7 +110,7 @@ def _seeds(resolved: Resolved, bit):
                 driver = (it, snl.occurrence_leaf(occ)[1])
         return [(occ, driver)]
     seeds = []
-    eq = snl.build_equipotential(resolved.kind, owner, bit)
+    eq = snl.build_equipotential(resolved.kind, owner, bit, traverse_assigns=traverse_assigns)
     if eq is not None:
         for occ in eq.getInstTermOccurrences():
             it = occ.getInstTerm()
@@ -130,18 +130,28 @@ def _seeds(resolved: Resolved, bit):
     return seeds
 
 
+def _driver_seed(obj, ids):
+    if ids is None:
+        return naja.SNLOccurrence(obj), (obj, None)
+    owner = snl.node_from_ids(ids[:-1])
+    return naja.SNLOccurrence(owner.snlpath, obj), (obj, ids)
+
+
 def _driver_frontier(driver, add_frontier, add_port):
     obj, ids = driver
     if ids is None:
         add_port(obj)
-        return
+        return True
     inst = obj.getInstance()
     model = inst.getModel()
     if model.isBlackBox():
         add_frontier("blackbox", inst, ids, snl.bit_label(obj.getBitTerm()))
+        return True
     elif model.isSequential():
         add_frontier("flop", inst, ids, snl.bit_label(obj.getBitTerm()))
+        return True
     # A constant/tie cell with no input arcs is not a frontier.
+    return False
 
 
 def _pin_sort_key(label: str):
@@ -207,15 +217,27 @@ def trace_cone(resolved: Resolved, session, direction: str,
                                  "kind": "term", "term_id": netcomp.getID(),
                                  "label": snl.object_label(netcomp, "term")})
 
-    for bit in bits:
-        for occ, driver in _seeds(resolved, bit):
+    diagnostics = []
+    want = "drivers" if direction == "fanin" else "loads"
+    for bit, info, recovery in seed.diagnose_bits(resolved, bits, want, session):
+        if info["seed_status"] == "aliased":
+            if direction == "fanin":
+                starts = [_driver_seed(*pin) for pin in recovery.endpoints]
+            else:
+                starts = _seeds(recovery.anchor, recovery.anchor.obj, traverse_assigns=False)
+        else:
+            starts = _seeds(resolved, bit, traverse_assigns=info["seed_status"] not in
+                            ("no_drivers", "no_loads"))
+        advanced = False
+        for occ, driver in starts:
             cone = naja.LogicCone(occ, cone_dir)
             if direction == "fanin" and driver is not None \
                     and not cone.getRoot()[3]:
                 # The driver itself is the barrier: a register or opaque cell
                 # output, or a top input port. Report it as the frontier.
-                _driver_frontier(driver, add_frontier, add_port)
+                advanced |= _driver_frontier(driver, add_frontier, add_port)
             node_count += cone.getNodeCount()
+            advanced |= cone.getNodeCount() > 1
             for (_id, node_occ, kind, _nx, _pv) in cone.getNodes():
                 counts_by_kind[kind] = counts_by_kind.get(kind, 0) + 1
                 if kind == "internal":
@@ -233,6 +255,9 @@ def trace_cone(resolved: Resolved, session, direction: str,
                 inst, ids, pin = snl.occurrence_leaf(leaf_occ)
                 if inst is not None:
                     add_frontier(kind, inst, ids, pin)
+        if not advanced and info["seed_status"] == "ok":
+            info.update(seed_status="no_path", note=seed.NOTES["no_path"])
+        diagnostics.append(info)
 
     for rec in list(flops.values()) + list(blackboxes.values()):
         rec["pins"].sort(key=_pin_sort_key)
@@ -268,5 +293,6 @@ def trace_cone(resolved: Resolved, session, direction: str,
             sorted(counts_by_model.items(), key=lambda kv: -kv[1])[:20]),
         "cross_hierarchy": _cross_hierarchy(resolved.path, flops),
         "truncated": frontier_truncated,
+        **seed.summarize(diagnostics),
     }
     return out

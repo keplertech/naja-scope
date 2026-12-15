@@ -441,25 +441,33 @@ def get_hierarchy(path: Optional[List[str]] = None, depth: int = 1,
 
 # -- connectivity ---------------------------------------------------------------
 
-def _resolve_single(path: List[str], kinds=("term", "net"), bit=None) -> Resolved:
-    for kind in kinds:
+def _resolve_signal(path, bit, kind) -> Resolved:
+    if kind not in (None, "term", "net"):
+        raise ScopeError("kind must be 'term' or 'net'.")
+    if kind is not None:
+        return resolve_path(SESSION, path, kind=kind, bit=bit)[0]
+    for candidate in ("term", "net"):
         try:
-            return resolve_path(SESSION, path, kind=kind, bit=bit)[0]
+            return resolve_path(SESSION, path, kind=candidate, bit=bit)[0]
         except ResolveError:
             continue
     return resolve_path(SESSION, path, bit=bit)[0]
 
 
 @serialized
-def get_drivers(path: List[str], limit: Optional[int] = None, bit: Optional[int] = None) -> dict:
-    resolved = _resolve_single(path, bit=bit)
+def get_drivers(path: List[str], limit: Optional[int] = None, bit: Optional[int] = None,
+                kind: Optional[str] = None) -> dict:
+    """Return upstream endpoints and per-bit seed diagnostics."""
+    resolved = _resolve_signal(path, bit, kind)
     return connectivity.endpoints(resolved, SESSION, "drivers",
                                   clamp_limit(limit, default=20))
 
 
 @serialized
-def get_loads(path: List[str], limit: Optional[int] = None, bit: Optional[int] = None) -> dict:
-    resolved = _resolve_single(path, bit=bit)
+def get_loads(path: List[str], limit: Optional[int] = None, bit: Optional[int] = None,
+              kind: Optional[str] = None) -> dict:
+    """Return downstream endpoints and per-bit seed diagnostics."""
+    resolved = _resolve_signal(path, bit, kind)
     return connectivity.endpoints(resolved, SESSION, "loads",
                                   clamp_limit(limit, default=20))
 
@@ -468,12 +476,8 @@ def get_loads(path: List[str], limit: Optional[int] = None, bit: Optional[int] =
 def trace_cone(path: List[str], direction: str,
                max_frontier: int = cone_mod.DEFAULT_MAX_FRONTIER, bit: Optional[int] = None,
                kind: Optional[str] = None) -> dict:
-    if kind not in (None, "term", "net"):
-        raise ScopeError("kind must be 'term' or 'net'.")
-    resolved = _resolve_single(path, kinds=(kind,) if kind else ("term", "net"),
-                               bit=bit)
-    if kind and resolved.kind != kind:
-        raise ScopeError(f"'{path}' has no {kind} of that name.")
+    """Trace a combinational cone and explain the original seed bits."""
+    resolved = _resolve_signal(path, bit, kind)
     return cone_mod.trace_cone(resolved, SESSION, direction,
                                max_frontier=max_frontier)
 

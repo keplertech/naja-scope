@@ -524,6 +524,8 @@ def get_drivers(
         Field(description="Maximum endpoint entries; defaults to 20 and is capped at 200."),
     ] = None,
     bit: Annotated[Optional[int], Field(description="Bus bit index, separate from the literal name; omit for the whole object.")] = None,
+    kind: Annotated[Optional[Literal["term", "net"]],
+                    Field(description="Disambiguate a port from a same-named net. Default prefers the port.")] = None,
 ) -> Dict[str, Any]:
     """List the immediate upstream endpoints that drive a term or net across
     hierarchy. Use this for direct sources; use get_loads for downstream readers
@@ -532,9 +534,13 @@ def get_drivers(
     Lowered assign glue is traversed rather than reported as an endpoint.
     Literal assign drivers include `constant` (0, 1, X, or Z); bus entries
     include `queried_bit`; endpoint pin indices use `pin_bit`.
+    Check `seed_status` and `note` for an empty result. Each entry in
+    `seed_diagnostics` gives the original bit's driver/load counts and
+    status. `no_drivers` identifies an undriven bit and `aliased` includes
+    the nets and pass-through cells used to recover upstream connectivity.
     Capped at limit (default 20, max 200) with a `truncated` flag; no cursor —
     raise limit to see more."""
-    return api.get_drivers(path, limit, bit=bit)
+    return api.get_drivers(path, limit, bit=bit, kind=kind)
 
 
 @_tool(annotations=READ_ONLY)
@@ -548,6 +554,8 @@ def get_loads(
         Field(description="Maximum endpoint entries; defaults to 20 and is capped at 200."),
     ] = None,
     bit: Annotated[Optional[int], Field(description="Bus bit index, separate from the literal name; omit for the whole object.")] = None,
+    kind: Annotated[Optional[Literal["term", "net"]],
+                    Field(description="Disambiguate a port from a same-named net. Default prefers the port.")] = None,
 ) -> Dict[str, Any]:
     """List the immediate downstream endpoints that consume a term or net
     across hierarchy. Use this for direct readers; use get_drivers for upstream
@@ -555,9 +563,13 @@ def get_loads(
     readers
     (instances with pin, model, source ref) and top-level ports. Lowered assign
     glue is traversed rather than reported as an endpoint.
+    Check `seed_status` and `note` before concluding a signal has no readers.
+    Each `seed_diagnostics` entry gives original driver/load counts, plus
+    alias recovery details or the drivers and source-linked RTL reads when
+    available. `no_loads` describes the elaborated netlist.
     Capped at limit (default 20, max 200) with a `truncated` flag; no cursor —
     raise limit to see more."""
-    return api.get_loads(path, limit, bit=bit)
+    return api.get_loads(path, limit, bit=bit, kind=kind)
 
 
 @_tool(annotations=READ_ONLY)
@@ -597,6 +609,13 @@ def trace_cone(
     capped at max_frontier (<=200) with a truncation marker; each frontier
     cell lists the `pins` reached (e.g. D vs. enable/reset inputs, or the Q
     bits of a register driving a fanin root).
+    Check `seed_status` and `note` before interpreting a trivial cone.
+    `seed_diagnostics` lists each original bit's driver and load counts,
+    with status ok, no_drivers, no_loads, constant, port_only, aliased or
+    no_path. A bus with differing statuses reports mixed. Aliased seeds
+    include the nets and pass-through cells crossed. Unloaded nets include
+    their drivers and any verified source-linked RTL reads with follow-up
+    queries when available.
     `cross_hierarchy` groups the flop frontier by top-level submodule and, under
     outside_root_subtree, names the frontier registers that live OUTSIDE the
     cone root's own subtree (the cross-hierarchy answer) — read it directly."""
