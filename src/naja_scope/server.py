@@ -241,7 +241,8 @@ def load_systemverilog(
     Use this for SystemVerilog RTL; use load_vhdl for VHDL (beta), or
     load_verilog with load_liberty/load_primitives for a
     structural gate netlist. Requires at least `files` or `flist` and changes
-    the in-memory design session.
+    the in-memory design session: a design already loaded is replaced (no
+    reset_universe needed), and kept if a source file is missing.
     Anonymous lowered objects are addressable by #<id>. defines are
     preprocessor -D entries ("NAME" or "NAME=VALUE"). allow_unknown_designs=True
     blackboxes any module still undefined instead of failing (e.g. undelivered
@@ -391,8 +392,9 @@ def load_snapshot(
 
 @_tool(annotations=SESSION_RESET)
 def reset_universe() -> Dict[str, Any]:
-    """Discard the active design and all in-memory session state. Use before
-    starting an unrelated design; do not use merely to inspect status. This is
+    """Discard the active design and all in-memory session state, including
+    loaded Liberty or primitive libraries. load_systemverilog already replaces
+    a loaded design; do not use merely to inspect status. This is
     destructive to the current session but does not delete source or snapshots.
     Repeating it is safe and returns `{"ok": true}`."""
     return api.reset_universe()
