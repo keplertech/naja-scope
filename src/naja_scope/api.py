@@ -207,7 +207,7 @@ def reset_universe() -> dict:
 
 @serialized
 def resolve(path: List[str], kind: Optional[str] = None,
-            limit: Optional[int] = None, bit: Optional[int] = None) -> dict:
+            limit: Optional[int] = None, bit: int | str | None = None) -> dict:
     limit = clamp_limit(limit, default=20)
     matches = resolve_path(SESSION, path, kind=kind, bit=bit)
     described = [describe(m, SESSION) for m in matches[:limit]]
@@ -455,7 +455,7 @@ def _resolve_signal(path, bit, kind) -> Resolved:
 
 
 @serialized
-def get_drivers(path: List[str], limit: Optional[int] = None, bit: Optional[int] = None,
+def get_drivers(path: List[str], limit: Optional[int] = None, bit: int | str | None = None,
                 kind: Optional[str] = None) -> dict:
     """Return upstream endpoints and per-bit seed diagnostics."""
     resolved = _resolve_signal(path, bit, kind)
@@ -464,7 +464,7 @@ def get_drivers(path: List[str], limit: Optional[int] = None, bit: Optional[int]
 
 
 @serialized
-def get_loads(path: List[str], limit: Optional[int] = None, bit: Optional[int] = None,
+def get_loads(path: List[str], limit: Optional[int] = None, bit: int | str | None = None,
               kind: Optional[str] = None) -> dict:
     """Return downstream endpoints and per-bit seed diagnostics."""
     resolved = _resolve_signal(path, bit, kind)
@@ -474,29 +474,35 @@ def get_loads(path: List[str], limit: Optional[int] = None, bit: Optional[int] =
 
 @serialized
 def trace_cone(path: List[str], direction: str,
-               max_frontier: int = cone_mod.DEFAULT_MAX_FRONTIER, bit: Optional[int] = None,
-               kind: Optional[str] = None) -> dict:
-    """Trace a combinational cone and explain the original seed bits."""
+               max_frontier: int = cone_mod.DEFAULT_MAX_FRONTIER, bit: int | str | None = None,
+               kind: Optional[str] = None, attribute_bits: bool = False) -> dict:
+    """Trace a combinational cone from an index, inclusive range, or packed member.
+
+    With attribute_bits, frontier rows list reaching seed bits and
+    bit_attribution indexes those rows and their pins from each seed bit.
+    """
     resolved = _resolve_signal(path, bit, kind)
     return cone_mod.trace_cone(resolved, SESSION, direction,
-                               max_frontier=max_frontier)
+                               max_frontier=max_frontier, attribute_bits=attribute_bits)
 
 
 # -- source -----------------------------------------------------------------------
 
 @serialized
 def get_source(path: List[str], context_lines: int = DEFAULT_SOURCE_CONTEXT,
-               origin: Optional[int] = None, bit: Optional[int] = None) -> dict:
+               origin: Optional[int] = None, bit: int | str | None = None) -> dict:
     context_lines = max(0, min(context_lines, 20))
     matches = resolve_path(SESSION, path, bit=bit)
     resolved = matches[0]
     rng = source_range(resolved)
     origins = source_origins(resolved)[:MAX_ORIGINS]
-    extra = {"origins": [r.to_ref() for r in origins]} if origins else {}
+    extra = resolved.selection()
+    if origins:
+        extra["origins"] = [r.to_ref() for r in origins]
     if origin is not None:
         if not 0 <= origin < len(origins):
             return {"object": resolved.path, "path": resolved.path,
-                    "kind": resolved.kind, "bit": resolved.bit, **extra,
+                    "kind": resolved.kind, **extra,
                     "error": f"No source origin #{origin} for this object "
                              f"({len(origins)} known)."}
         rng = origins[origin]
@@ -504,7 +510,7 @@ def get_source(path: List[str], context_lines: int = DEFAULT_SOURCE_CONTEXT,
     if rng is None:
         return {
             "object": resolved.path, "path": resolved.path,
-            "kind": resolved.kind, "bit": resolved.bit,
+            "kind": resolved.kind, **extra,
             "error": "No source range known for this object.",
             "hint": ("Source ranges come from SystemVerilog, VHDL and "
                      "Verilog netlist loading; synthesized anonymous "
@@ -513,7 +519,7 @@ def get_source(path: List[str], context_lines: int = DEFAULT_SOURCE_CONTEXT,
     file_path = SESSION.find_source_file(rng.file)
     if file_path is None:
         return {"object": resolved.path, "path": resolved.path,
-                "kind": resolved.kind, "bit": resolved.bit, "src": rng.to_ref(), **extra,
+                "kind": resolved.kind, "src": rng.to_ref(), **extra,
                 "error": f"Source file not found: {rng.file}"}
     lines = read_source_lines(file_path)
     start = max(1, rng.line - context_lines)
@@ -546,7 +552,7 @@ def get_source(path: List[str], context_lines: int = DEFAULT_SOURCE_CONTEXT,
         truncated = True
     return {
         "object": resolved.path, "path": resolved.path,
-        "kind": resolved.kind, "bit": resolved.bit,
+        "kind": resolved.kind,
         "file": file_path,
         "start": start,
         "end": end,
@@ -676,7 +682,7 @@ def get_stats(path: Optional[List[str]] = None, limit: Optional[int] = None,
 # -- intent layer -----------------------------------------------------------
 
 @serialized
-def get_intent(ref: List[str], want: str = "auto", bit: Optional[int] = None) -> dict:
+def get_intent(ref: List[str], want: str = "auto", bit: int | str | None = None) -> dict:
     """Query the living-intent layer for source-level facts erased by lowering.
 
     Warm-only (the slang Compilation never serializes): if the intent layer is not
@@ -687,9 +693,13 @@ def get_intent(ref: List[str], want: str = "auto", bit: Optional[int] = None) ->
     validate_path(ref)
     if not ref:
         ref = SESSION.require_top().path
-    if bit is not None:
-        # Type and parameter intent describes the declaration; validate the selected bit first.
-        resolve_path(SESSION, ref, bit=bit)
+    resolved = None
+    try:
+        # Intent describes the declaration; validate any select first.
+        resolved = resolve_path(SESSION, ref, bit=bit)[0]
+    except ScopeError:
+        if bit is not None:
+            raise
     if not SESSION.intent_available:
         return {"intent_loaded": False,
                 "note": ("intent layer not loaded; source range is available "
@@ -699,12 +709,12 @@ def get_intent(ref: List[str], want: str = "auto", bit: Optional[int] = None) ->
     ip = SESSION.intent
 
     def result(record):
-        try:
-            resolved = resolve_path(SESSION, ref, bit=bit)[0]
-        except ScopeError:
+        if resolved is None:
             return record  # package, module name or parameter declaration
-        return {**record, "path": resolved.path, "bit": resolved.bit, "kind": resolved.kind}
+        return {**record, "path": resolved.path, **resolved.selection(), "kind": resolved.kind}
 
+    if resolved is not None and ref[-1] != resolved.path[-1]:
+        ref = ref[:-1] + [resolved.path[-1]]
     try:
         if want == "auto":
             return result(ip.describe(ref))
@@ -779,7 +789,7 @@ def open_schematic(path: Optional[List[str]] = None, view_options: Optional[dict
 
 @serialized
 def show_schematic_net(path: List[str], trace: bool = False, add: bool = True,
-                       color: Optional[str] = None, bit: Optional[int] = None) -> dict:
+                       color: Optional[str] = None, bit: int | str | None = None) -> dict:
     from .schematic import show_schematic_net as show_net
     return show_net(path, trace, add, color, bit=bit)
 

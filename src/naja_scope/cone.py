@@ -37,11 +37,13 @@ from najaeda import naja
 
 from . import seed, snl
 from .errors import ScopeError
+from .packed import PackedFields
 from .resolve import Resolved
 from .source_index import SrcRange
 
 DEFAULT_MAX_FRONTIER = 50
 HARD_MAX_FRONTIER = 200
+MAX_ATTRIBUTION_PAIRS = 2000
 
 _DIRECTIONS = {
     "fanin": naja.LogicCone.FanIn,
@@ -53,7 +55,7 @@ _LEAF_KINDS = {"flop", "ports", "blackbox"}
 
 def _bits_of(resolved: Resolved) -> List:
     if resolved.kind in ("term", "net"):
-        return snl.obj_bits(resolved.obj)
+        return resolved.bits()
     raise ScopeError(f"'{resolved.path}' is an instance; trace_cone expects a "
                      "term or net.")
 
@@ -145,10 +147,10 @@ def _driver_frontier(driver, add_frontier, add_port):
     inst = obj.getInstance()
     model = inst.getModel()
     if model.isBlackBox():
-        add_frontier("blackbox", inst, ids, snl.bit_label(obj.getBitTerm()))
+        add_frontier("blackbox", inst, ids, obj.getBitTerm())
         return True
     elif model.isSequential():
-        add_frontier("flop", inst, ids, snl.bit_label(obj.getBitTerm()))
+        add_frontier("flop", inst, ids, obj.getBitTerm())
         return True
     # A constant/tie cell with no input arcs is not a frontier.
     return False
@@ -180,8 +182,40 @@ def _cross_hierarchy(root_path, flops):
     }
 
 
+def _attribute(frontier, memberships, seed_indices):
+    """Emit the same capped pairs in both directions. Count all pairs first."""
+    total = sum(mask.bit_count() for mask in memberships.values())
+    remaining = MAX_ATTRIBUTION_PAIRS
+    by_seed = {}
+    for kind in ("ports", "flops", "blackboxes"):
+        for row, rec in enumerate(frontier[kind]):
+            reached = set()
+            pins = [None] if kind == "ports" else rec["pins"]
+            for index, pin in enumerate(pins):
+                mask = memberships[id(rec), pin]
+                ref = [kind, row] if pin is None else [kind, row, index]
+                while mask and remaining:
+                    flag = mask & -mask
+                    bit = flag.bit_length() - 1
+                    by_seed.setdefault(bit, []).append(ref)
+                    reached.add(bit)
+                    remaining -= 1
+                    mask ^= flag
+            rec["seed_bits"] = [seed_indices[i] for i in sorted(reached)]
+    count = MAX_ATTRIBUTION_PAIRS - remaining
+    return {
+        "by_seed_bit": [{"bit": seed_indices[i], "frontier": by_seed[i]}
+                        for i in sorted(by_seed)],
+        "seed_bit_total": len(seed_indices),
+        "frontier_bit_total": len(memberships),
+        "pair_total": total,
+        "pair_count": count,
+        "truncated": count < total,
+    }
+
+
 def trace_cone(resolved: Resolved, session, direction: str,
-               max_frontier: int = DEFAULT_MAX_FRONTIER) -> dict:
+               max_frontier: int = DEFAULT_MAX_FRONTIER, attribute_bits: bool = False) -> dict:
     if direction not in _DIRECTIONS:
         raise ScopeError("direction must be 'fanin' or 'fanout'.")
     max_frontier = max(1, min(max_frontier, HARD_MAX_FRONTIER))
@@ -197,8 +231,12 @@ def trace_cone(resolved: Resolved, session, direction: str,
     flops: Dict[str, dict] = {}
     blackboxes: Dict[str, dict] = {}
     ports: Dict[str, dict] = {}
+    fields = PackedFields()
+    memberships = {} if attribute_bits else None
+    seed_mask = 0
 
-    def add_frontier(kind, inst, ids, pin):
+    def add_frontier(kind, inst, ids, term):
+        pin = snl.bit_label(term)
         bucket = flops if kind == "flop" else blackboxes
         key = tuple(ids)
         rec = bucket.get(key)
@@ -209,17 +247,31 @@ def trace_cone(resolved: Resolved, session, direction: str,
                     counts_by_model.get(rec["model"], 0) + 1)
         if pin not in rec["pins"]:
             rec["pins"].append(pin)
+            annotation = fields.annotations(term)
+            if annotation:
+                rec.setdefault("pin_details", []).append({"label": pin, **annotation})
+        if memberships is not None:
+            identity = id(rec), pin
+            memberships[identity] = memberships.get(identity, 0) | seed_mask
 
     def add_port(netcomp):
         label = _port_label(netcomp)
-        ports.setdefault(label, {"port": list(label[:2]),
-                                 "path": list(label[:2]), "bit": label[2],
-                                 "kind": "term", "term_id": netcomp.getID(),
-                                 "label": snl.object_label(netcomp, "term")})
+        if label not in ports:
+            ports[label] = {"port": list(label[:2]),
+                            "path": list(label[:2]), "bit": label[2],
+                            "kind": "term", "term_id": netcomp.getID(),
+                            "label": snl.object_label(netcomp, "term"),
+                            **fields.annotations(netcomp)}
+        if memberships is not None:
+            identity = id(ports[label]), None
+            memberships[identity] = memberships.get(identity, 0) | seed_mask
 
     diagnostics = []
     want = "drivers" if direction == "fanin" else "loads"
-    for bit, info, recovery in seed.diagnose_bits(resolved, bits, want, session):
+    for index, (bit, info, recovery) in enumerate(
+            seed.diagnose_bits(resolved, bits, want, session, fields)):
+        if memberships is not None:
+            seed_mask = 1 << index
         if info["seed_status"] == "aliased":
             if direction == "fanin":
                 starts = [_driver_seed(*pin) for pin in recovery.endpoints]
@@ -241,7 +293,7 @@ def trace_cone(resolved: Resolved, session, direction: str,
             for (_id, node_occ, kind, _nx, _pv) in cone.getNodes():
                 counts_by_kind[kind] = counts_by_kind.get(kind, 0) + 1
                 if kind == "internal":
-                    inst, ids, _pin = snl.occurrence_leaf(node_occ)
+                    inst, ids, _term = snl.occurrence_leaf(node_occ)
                     if inst is not None and inst.getModel().isLeaf():
                         cells.add(tuple(ids))
             for (_id, leaf_occ, kind, _nx, _pv) in cone.getLeaves():
@@ -252,9 +304,9 @@ def trace_cone(resolved: Resolved, session, direction: str,
                     if nc is not None:
                         add_port(nc)
                     continue
-                inst, ids, pin = snl.occurrence_leaf(leaf_occ)
+                inst, ids, term = snl.occurrence_leaf(leaf_occ)
                 if inst is not None:
-                    add_frontier(kind, inst, ids, pin)
+                    add_frontier(kind, inst, ids, term)
         if not advanced and info["seed_status"] == "ok":
             info.update(seed_status="no_path", note=seed.NOTES["no_path"])
         diagnostics.append(info)
@@ -269,7 +321,7 @@ def trace_cone(resolved: Resolved, session, direction: str,
                           or len(port_list) > max_frontier)
 
     out = {
-        "root": resolved.path, "bit": resolved.bit, "kind": resolved.kind,
+        "root": resolved.path, **resolved.selection(fields), "kind": resolved.kind,
         "label": snl.object_label(resolved.obj, resolved.kind),
         "direction": direction,
         "stop": "flops",  # native cone always stops at flops/ports/black boxes
@@ -295,4 +347,8 @@ def trace_cone(resolved: Resolved, session, direction: str,
         "truncated": frontier_truncated,
         **seed.summarize(diagnostics),
     }
+    if memberships is not None:
+        attribution = _attribute(out["frontier"], memberships, [d["bit"] for d in diagnostics])
+        out["bit_attribution"] = attribution
+        out["truncated"] |= attribution["truncated"]
     return out

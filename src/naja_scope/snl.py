@@ -607,7 +607,7 @@ def seed_occurrence(kind: str, owner: InstNode, bit_obj):
 
 
 def occurrence_leaf(occ):
-    """(SNLInstance, top-rooted instance-id list, pin label) for a cone
+    """(SNLInstance, top-rooted instance-id list, model bit term) for a cone
     term-node occurrence, or (None, None, None).
 
     Since najaeda 0.8.5 a LogicCone Internal/Flop/Blackbox node carries the
@@ -620,7 +620,7 @@ def occurrence_leaf(occ):
         return None, None, None
     inst = inst_term.getInstance()
     ids = list(occ.getPath().getInstanceIDs())
-    return inst, ids + [inst.getID()], bit_label(inst_term.getBitTerm())
+    return inst, ids + [inst.getID()], inst_term.getBitTerm()
 
 
 def bit_label(bit_term) -> str:

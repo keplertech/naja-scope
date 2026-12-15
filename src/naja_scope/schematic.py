@@ -54,17 +54,16 @@ def _resolve_one(path, kind, bit=None):
     return matches[0]
 
 
-def _pin(path, bit=None):
-    resolved = _resolve_one(path, "term", bit=bit)
-    if resolved.bit is None and snl.obj_width(resolved.obj) != 1:
-        raise ScopeError("Select one bus bit for a schematic net or trace.")
+def _pins(resolved):
+    if resolved.bit is None and resolved.bit_range is None and snl.obj_width(resolved.obj) != 1:
+        raise ScopeError("Select a bus bit or range for a schematic net or trace.")
+    if resolved.bit_range is not None and resolved.bit_range[0] - resolved.bit_range[1] >= 200:
+        raise ScopeError("Select at most 200 schematic targets.")
     # IDs preserve anonymous instances and names containing punctuation.
     # The terminal ID avoids a second name-based lookup upstream.
-    bit = resolved.bit
-    if bit is None and isinstance(resolved.obj, naja.SNLBusTerm):
-        bit = resolved.obj.getMSB()
-    return (list(resolved.owner.snlpath.getInstanceIDs()),
-            resolved.obj.getID(), bit)
+    ids = list(resolved.owner.snlpath.getInstanceIDs())
+    return [(ids, bit.getID(), bit.getBit() if isinstance(bit, naja.SNLBusTermBit) else None)
+            for bit in resolved.bits()]
 
 
 def _server():
@@ -124,17 +123,20 @@ def open_schematic(path=None, view_options=None):
 @serialized
 def show_schematic_net(path, trace=False, add=True, color=None, bit=None):
     SESSION.require_top()
-    pin = _pin(path, bit=bit)
+    resolved = _resolve_one(path, "term", bit)
+    pins = _pins(resolved)
     if type(trace) is not bool or type(add) is not bool:
         raise ScopeError("Schematic trace and add must be booleans.")
     if color is not None and (not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color)):
         raise ScopeError("Schematic color must be #rrggbb.")
     try:
         viewer = _server()
-        viewer.show_net(pin, trace=trace, add=add, color=color)
+        for index, pin in enumerate(pins):
+            viewer.show_net(pin, trace=trace, add=add or index > 0, color=color)
     except (ValueError, TypeError) as exc:
         raise ScopeError(str(exc)) from exc
-    return {"url": viewer.url, "path": _resolve_one(path, "term", bit).path, "bit": bit, "kind": "term", "trace": trace}
+    return {"url": viewer.url, "path": resolved.path, **resolved.selection(),
+            "kind": "term", "trace": trace}
 
 
 @serialized
@@ -156,9 +158,11 @@ def export_schematic(file, instances=None, nets=None, traces=None,
     def target(item):
         if not isinstance(item, dict) or set(item) - {"path", "bit"}:
             raise ScopeError("Net and trace targets must be objects with path and optional bit.")
-        return _pin(item.get("path"), item.get("bit"))
-    pins = [target(item) for item in groups[1]]
-    cones = [target(item) for item in groups[2]]
+        return _pins(_resolve_one(item.get("path"), "term", item.get("bit")))
+    pins = [pin for item in groups[1] for pin in target(item)]
+    cones = [pin for item in groups[2] for pin in target(item)]
+    if len(insts) + len(pins) + len(cones) > 200:
+        raise ScopeError("Select at most 200 schematic targets.")
     options = _options(view_options)
     package = _package()
     kwargs = dict(instances=insts, nets=pins, traces=cones, view_options=options,

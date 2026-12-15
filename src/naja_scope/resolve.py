@@ -1,16 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Literal hierarchical paths: one exact name per list element, plus a bit field."""
+"""Literal hierarchical paths with optional signal bit or packed member selects."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import List, Optional
 
 from . import snl
 from .errors import ResolveError, ScopeError
+from .packed import PackedFields
 from .source_index import SrcRange
 
 _MAX_SUGGESTION_SCAN = 2000
+_BIT_RANGE = re.compile(r"(-?[0-9]+):(-?[0-9]+)")
 
 
 def validate_path(path: List[str]) -> List[str]:
@@ -26,6 +29,22 @@ class Resolved:
     path: List[str]            # literal names/id segments including top
     owner: snl.InstNode        # InstNode owning the term/net (or the parent)
     bit: Optional[int] = None  # explicit bit select, if any
+    bit_range: Optional[tuple[int, int]] = None  # inclusive (high, low)
+
+    def bits(self):
+        bits = snl.obj_bits(self.obj)
+        if self.bit_range is None:
+            return bits
+        high, low = self.bit_range
+        return [bit for bit in bits if low <= bit.getBit() <= high]
+
+    def selection(self, fields=None):
+        out = {"bit": self.bit}
+        if self.bit_range is not None:
+            out["bit_range"] = list(self.bit_range)
+        if self.kind in ("term", "net"):
+            out.update((fields or PackedFields()).annotations(self.obj))
+        return out
 
 
 def _safe(fn):
@@ -37,7 +56,7 @@ def _safe(fn):
 
 def describe(resolved: Resolved, session=None) -> dict:
     """Compact descriptor dict for one resolved object."""
-    out = {"kind": resolved.kind, "path": resolved.path, "bit": resolved.bit}
+    out = {"kind": resolved.kind, "path": resolved.path, **resolved.selection()}
     obj = resolved.obj
     if resolved.kind == "instance":
         out["label"] = obj.name if obj.is_top else snl.friendly_label(obj.snl_instance)
@@ -58,6 +77,8 @@ def describe(resolved: Resolved, session=None) -> dict:
     if resolved.kind in ("term", "net"):
         out["label"] = snl.object_label(obj, resolved.kind)
         out[f"{resolved.kind}_id"] = obj.getID()
+        if resolved.bit_range is not None:
+            out["width"] = resolved.bit_range[0] - resolved.bit_range[1] + 1
     src = source_ref(resolved, session)
     if src:
         out["src"] = src
@@ -130,12 +151,69 @@ def _suggest(segment: str, node: snl.InstNode) -> List[str]:
     return close[:8]
 
 
+def _select(node, name, kind, obj, bounds, member=None):
+    path = node.path + [name]
+    if bounds is None:
+        return Resolved(kind, obj, path, node)
+    high, low = bounds
+    if member is not None:
+        base, width = member
+        if not 0 <= low <= high < width:
+            return None
+        high, low = high + base, low + base
+        if not snl.is_bus(obj):
+            return Resolved(kind, obj, path, node)
+    if not snl.is_bus(obj):
+        return None
+    end_high, end_low = sorted((obj.getMSB(), obj.getLSB()), reverse=True)
+    if not end_low <= low <= high <= end_high:
+        return None
+    if high == low:
+        pick = snl.term_bit if kind == "term" else snl.net_bit
+        selected = pick(obj, high)
+        return Resolved(kind, selected, path, node, high) if selected is not None else None
+    return Resolved(kind, obj, path, node, bit_range=(high, low))
+
+
+def _field_matches(node, name, kind, bounds):
+    if "." not in name:
+        return []
+    fields = PackedFields()
+    # Keep dots inside literal object names. Try the longest base first.
+    for split in reversed([i for i, char in enumerate(name) if char == "."]):
+        base, member = name[:split], name[split + 1:]
+        matches = []
+        for obj_kind in ("term", "net"):
+            if kind not in (None, obj_kind) or not base:
+                continue
+            obj = snl.object_by_segment(node.design, base, obj_kind)
+            if obj is None:
+                continue
+            span = fields.span(obj, member)
+            if span is not None:
+                match = _select(node, base, obj_kind, obj, bounds or (span[1] - 1, 0), span)
+                if match is not None:
+                    matches.append(match)
+        if matches:
+            return matches
+    return []
+
+
 def resolve_path(session, path: List[str], kind: Optional[str] = None,
-                 bit: Optional[int] = None) -> List[Resolved]:
-    """Walk exact names, without parsing, unescaping, globbing or rejoining."""
+                 bit: int | str | None = None) -> List[Resolved]:
+    """Walk exact names, then try a packed member suffix on the final element."""
     validate_path(path)
-    if bit is not None and type(bit) is not int:
-        raise ScopeError("bit must be an integer or null.")
+    bounds = None
+    if type(bit) is int:
+        bounds = bit, bit
+    elif isinstance(bit, str) and (match := _BIT_RANGE.fullmatch(bit)):
+        try:
+            high, low = sorted(map(int, match.groups()), reverse=True)
+        except ValueError as exc:
+            raise ScopeError("bit range indices are too large.") from exc
+        bounds = high, low
+    elif bit is not None:
+        raise ScopeError("bit must be an integer, an inclusive range such as '7:4', or null.")
     if kind not in (None, "instance", "term", "net"):
         raise ScopeError("kind must be instance, term or net.")
     session.require_top()
@@ -153,24 +231,24 @@ def resolve_path(session, path: List[str], kind: Optional[str] = None,
         if child is not None and bit is None:
             matches.append(Resolved("instance", child, child.path, node))
         if last:
-            for obj_kind, picker in (("term", snl.term_bit), ("net", snl.net_bit)):
+            literal = child is not None
+            for obj_kind in ("term", "net"):
+                obj = snl.object_by_segment(node.design, name, obj_kind)
+                literal |= obj is not None
                 if kind not in (None, obj_kind):
                     continue
-                obj = snl.object_by_segment(node.design, name, obj_kind)
                 if obj is not None:
                     if (bit is None and not obj.getName()
                             and type(obj).__name__ in ("SNLBusTerm", "SNLBusNet")):
                         if matches and kind is None:
                             continue
                         raise ScopeError(f"{snl.object_label(obj, obj_kind)} is an unnamed bus; select a bit with bit.")
-                    if bit is not None:
-                        # Scalar names, including brackets, never imply bus bits.
-                        if type(obj).__name__ not in ("SNLBusTerm", "SNLBusNet"):
-                            continue
-                        obj = picker(obj, bit)
-                    if obj is not None:
-                        matches.append(Resolved(obj_kind, obj, node.path + [name], node, bit))
+                    match = _select(node, name, obj_kind, obj, bounds)
+                    if match is not None:
+                        matches.append(match)
             matches = [m for m in matches if kind is None or m.kind == kind]
+            if not matches and not literal and kind != "instance":
+                matches = _field_matches(node, name, kind, bounds)
             if matches:
                 return matches
         elif child is not None:
