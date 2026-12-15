@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 """Id-based primitive pin and anonymous net addressing through the raw API."""
-from pathlib import Path
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -9,25 +8,35 @@ from najaeda import naja
 from naja_scope import api, schematic, snl
 from naja_scope.errors import ResolveError, ScopeError
 from naja_scope.resolve import resolve_path
+from naja_scope.runtime import DESIGN_LOCK
 from naja_scope.session import SESSION
 
 
-@pytest.fixture(params=[(lang, gate) for lang in ("sv", "vhdl") for gate in ("and", "or")])
-def gate(request, tmp_path):
-    lang, operation = request.param
-    source = (Path(__file__).parent / "fixtures" / f"unnamed_terms.{lang}").read_text()
-    if operation == "or":
-        source = source.replace("a & b", "a | b").replace("a and b", "a or b")
-    file = tmp_path / f"reg.{lang}"
-    file.write_text(source)
+@pytest.fixture(params=[pytest.param(0b1000, id="and"), pytest.param(0b1110, id="or")])
+def gate(request):
+    # Create unnamed terms directly so the test exercises ID addressing
+    # independently of the HDL frontends' gate and pin naming conventions.
     SESSION.reset()
-    if lang == "sv":
-        api.load_systemverilog(files=[str(file)], top="reg_sv")
-    else:
-        api.load_vhdl([str(file)], top="reg")
-    top = snl.top_design()
-    inst, = [i for i in top.getInstances() if i.getModel().getName() == f"{operation}_2"]
-    assert [t.getName() for t in inst.getModel().getTerms()] == ["", ""]
+    with DESIGN_LOCK:
+        universe = naja.NLUniverse.create()
+        db = naja.NLDB.create(universe)
+        work = naja.NLLibrary.create(db, "work")
+        top = naja.SNLDesign.create(work, "top")
+        primitives = naja.NLLibrary.createPrimitives(db, "primitives")
+        model = naja.SNLDesign.createPrimitive(primitives, "gate")
+        direction = naja.SNLTerm.Direction
+        output = naja.SNLScalarTerm.create(model, direction.Output)
+        inputs = naja.SNLBusTerm.create(model, direction.Input, 1, 0)
+        model.setTruthTable(request.param)
+        inst = naja.SNLInstance.create(top, model)
+        for name, pin in (("a", inputs.getBusTermBit(0)),
+                          ("b", inputs.getBusTermBit(1)), ("y", output)):
+            port = naja.SNLScalarTerm.create(top, pin.getDirection(), name)
+            net = naja.SNLScalarNet.create(top, name)
+            port.setNet(net)
+            inst.getInstTerm(pin).setNet(net)
+        universe.setTopDB(db)
+        universe.setTopDesign(top)
     yield [top.getName(), snl.inst_segment(inst)], inst.getID()
     schematic.close()
     SESSION.reset()

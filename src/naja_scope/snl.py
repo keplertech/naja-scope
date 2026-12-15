@@ -287,6 +287,14 @@ def instance_by_segment(design, segment: str):
 
 # -- hierarchical instance occurrences ---------------------------------------
 
+def source_model_name(design) -> str:
+    """Use the HDL frontend's source identity, also stored in snapshots."""
+    for attr in design.getAttributes():
+        if attr.getName() == "naja.source_module" and attr.getValue():
+            return attr.getValue()
+    return design.getName()
+
+
 @dataclass
 class InstNode:
     """A hierarchical instance occurrence.

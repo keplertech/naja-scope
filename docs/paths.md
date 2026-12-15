@@ -50,6 +50,46 @@ Use fnmatch bracket escaping for literal pattern metacharacters, e.g.
 `"d_in[[]0]"` matches the literal name `d_in[0]`. Exact `resolve` needs no
 such escaping. Regex-like text is treated as a glob; `$` is literal.
 
+To find instances by source model, pass `model_pattern`. It uses the same
+case-sensitive glob syntax on one model name. With `exact_model=true`, the
+glob matches the elaborated name, including any parameterization suffix.
+Combining `model_pattern` and `pattern` requires both to match. The optional
+`scope` is a literal instance path and limits results to its descendants.
+Name patterns are still relative to the design top, with the top name optional.
+Omit `pattern` to match all instance names. Use `leaf=true` to select leaves or
+`leaf=false` to select instances with contents.
+
+```json
+{"model_pattern": "tc_sram_wrapper", "pattern": ["**", "*sram*"], "leaf": true}
+```
+
+Instance searches sort matches by `path` and return `total` across all pages.
+Each instance reports its original `source_model`, elaborated `model`, and
+effective `parameters` as name-to-string values. The source name comes from
+najaeda's persisted `naja.source_module` attribute when available. Other
+models use their existing model name.
+
+Use an instance record's `path` with naja-scope or its top-relative numeric
+`id_path` directly with naja-schematic. Kepler Formal's `set_as_boundary`
+accepts pairs of `boundary_path` strings for named leaves. These paths are
+top-relative and slash-separated, with literal slashes and backslashes
+escaped. A path through an anonymous instance has a null `boundary_path`.
+
+`get_model_inventory(path=None, limit=None, cursor=None)` counts descendant
+instances under the top or a selected scope. Its pages contain source model
+groups ordered by name, each with a total instance count and counts for its
+elaborated variants. The response includes `total_models` across all pages and
+`total_instances` across all groups.
+
+The optional CVA6 acceptance test loads `cva6_example_obi` for
+`summit_dammastock` and times the `tc_sram_wrapper` query. Run it against a
+prepared checkout with its submodules available.
+
+```sh
+NAJA_SCOPE_CVA6_DAMMASTOCK_REPO=/path/to/cva6 \
+  python -m pytest -q -s tests/test_zzz_model_search_cva6.py
+```
+
 ## Tool and result changes
 
 All path-taking tools require arrays, including hierarchy, statistics,

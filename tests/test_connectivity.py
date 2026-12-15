@@ -123,6 +123,13 @@ def _flop_paths(out):
     return {tuple(f["path"]) for f in out["frontier"]["flops"]}
 
 
+def _uart_state_driver():
+    # The state signal is stable across changes in lowering and allocation IDs.
+    driver, = api.get_drivers(["uart_top", "u_tx", "state"], bit=0)["leaf_drivers"]
+    assert driver["is_sequential"] and driver["pin"] == "Q"
+    return driver
+
+
 def test_cone_port_is_directional_net_is_whole(uart_session):
     # u_tx.tx_busy is both an output port of u_tx and the net inside u_tx that
     # also feeds u_div_cnt.en. As a port it is a pin: fanout goes outward only.
@@ -154,8 +161,9 @@ def test_cone_kind_net_and_missing_kind(uart_session):
     assert _flop_paths(net) == {('uart_top', 'u_tx', 'u_div_cnt', '#7')}
     assert [p["port"] for p in net["frontier"]["ports"]] == [['uart_top', 'tx_busy']]
     # A leaf-cell pin has no net of that name.
+    q_path = _uart_state_driver()["pin_path"]
     with pytest.raises(ScopeError):
-        api.trace_cone(['uart_top', 'u_tx', '#31', 'Q'], "fanin", kind="net")
+        api.trace_cone(q_path, "fanin", kind="net")
 
 
 def test_cone_shared_net_reaches_every_load(uart_session):
@@ -164,7 +172,7 @@ def test_cone_shared_net_reaches_every_load(uart_session):
     out = api.trace_cone(['uart_top', 'u_tx', 'clr_cnt'], "fanout")
     assert out["seed"] == "net"
     assert _flop_paths(out) == {
-        ('uart_top', 'u_tx', '#31'),
+        tuple(_uart_state_driver()["path"]),
         ('uart_top', 'u_tx', 'u_bit_cnt', '#6'),
         ('uart_top', 'u_tx', 'u_div_cnt', '#7'),
     }
@@ -181,9 +189,10 @@ def test_cone_frontier_lists_reached_pins(uart_session):
 
 
 def test_cone_fanin_of_register_output_is_the_register(uart_session):
-    out = api.trace_cone(['uart_top', 'u_tx', '#31', 'Q'], "fanin")
+    driver = _uart_state_driver()
+    out = api.trace_cone(driver["pin_path"], "fanin")
     [flop] = out["frontier"]["flops"]
-    assert flop["path"] == ['uart_top', 'u_tx', '#31']
+    assert flop["path"] == driver["path"]
     assert flop["pins"] == ['Q[0]', 'Q[1]']
 
 
