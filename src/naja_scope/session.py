@@ -74,6 +74,19 @@ class Session:
                            allow_unknown_designs: bool = False,
                            blackbox_multi_writer_memories: bool = False,
                            default_timescale: Optional[str] = None) -> "snl.InstNode":
+        if self.has_top():
+            # One design per session: a new elaboration replaces the loaded
+            # one. Loading into the same top DB and default library fails in
+            # najaeda ("No top design was found"), and the old sources, load
+            # spec and intent link would describe the wrong design. Check the
+            # inputs first, as load_intent does, so a mistyped path does not
+            # cost the design the session already holds.
+            missing = [p for p in [*(files or []), *([flist] if flist else [])]
+                       if not os.path.isfile(p)]
+            if missing:
+                raise ScopeError("load_systemverilog: source files are missing, "
+                                 f"the loaded design is kept: {missing[:5]}")
+            self.reset()
         loader.load_systemverilog(files, flist=flist, top=top,
                                   keep_assigns=keep_assigns,
                                   keep_ast_link=keep_ast_link,
