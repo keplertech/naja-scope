@@ -15,6 +15,7 @@ from typing import List
 
 from . import seed, snl
 from .errors import ScopeError
+from .packed import PackedFields
 from .resolve import Resolved
 from .source_index import SrcRange
 
@@ -24,26 +25,28 @@ EQ_SIZE_CAP = 5000
 def _bits_of(resolved: Resolved) -> List:
     """Bit-level terms/nets for a resolved object."""
     if resolved.kind in ("term", "net"):
-        return snl.obj_bits(resolved.obj)
+        return resolved.bits()
     raise ScopeError(
         f"'{resolved.path}' is an instance; get_drivers/get_loads expect a "
         "term or net (e.g. a port of it).")
 
 
-def _leaf_entry(inst_term, id_list, queried_bit=None) -> dict:
+def _leaf_entry(inst_term, id_list, fields, queried_bit=None) -> dict:
     inst = inst_term.getInstance()
     model = inst.getModel()
+    term = inst_term.getBitTerm()
     entry = {
         "path": snl.path_from_ids(id_list),
         "kind": "instance",
         "bit": None,
-        "pin_bit": inst_term.getBitTerm().getBit() if type(inst_term.getBitTerm()).__name__ == "SNLBusTermBit" else None,
+        "pin_bit": seed.bit_index(term),
         "label": snl.friendly_label(inst),
         "output_nets": snl.output_net_labels(inst),
         "model": model.getName(),
-        "pin": inst_term.getBitTerm().getName() or snl.object_label(inst_term.getBitTerm(), "term"),
-        "term_id": inst_term.getBitTerm().getID(),
-        "pin_path": snl.path_from_ids(id_list) + [snl.object_segment(inst_term.getBitTerm(), "term")],
+        "pin": term.getName() or snl.object_label(term, "term"),
+        "term_id": term.getID(),
+        "pin_path": snl.path_from_ids(id_list) + [snl.object_segment(term, "term")],
+        **fields.annotations(term),
     }
     try:
         entry["is_sequential"] = model.isSequential()
@@ -60,7 +63,7 @@ def _leaf_entry(inst_term, id_list, queried_bit=None) -> dict:
     return entry
 
 
-def _top_entry(term) -> dict:
+def _top_entry(term, fields) -> dict:
     top_name = snl.top_design().getName()
     bit = None
     if type(term).__name__ == "SNLBusTermBit":
@@ -71,7 +74,8 @@ def _top_entry(term) -> dict:
     port = [top_name, snl.object_segment(term, "term")]
     return {"port": port, "path": port, "kind": "term", "bit": bit,
             "dir": snl.direction_str(term.getDirection()),
-            "label": snl.object_label(term, "term"), "term_id": term.getID()}
+            "label": snl.object_label(term, "term"), "term_id": term.getID(),
+            **fields.annotations(term)}
 
 
 
@@ -110,7 +114,8 @@ def endpoints(resolved: Resolved, session, want: str, limit: int) -> dict:
     eq_size = None
     truncated = False
     diagnostics = []
-    for bit, info, recovery in seed.diagnose_bits(resolved, bits, want, session):
+    fields = PackedFields()
+    for bit, info, recovery in seed.diagnose_bits(resolved, bits, want, session, fields):
         diagnostics.append(info)
         queried_bit = info["bit"]
         eq = snl.build_equipotential(resolved.kind, resolved.owner, bit)
@@ -135,7 +140,8 @@ def endpoints(resolved: Resolved, session, want: str, limit: int) -> dict:
             if len(bucket) >= limit:
                 truncated = True
             else:
-                bucket.append(_top_entry(pin) if ids is None else _leaf_entry(pin, ids, queried_bit))
+                bucket.append(_top_entry(pin, fields) if ids is None else
+                              _leaf_entry(pin, ids, fields, queried_bit))
         if want == "drivers" and info["seed_status"] == "constant":
             pin = _constant_assign_driver(resolved, bit)
             if pin is not None:
@@ -146,14 +152,14 @@ def endpoints(resolved: Resolved, session, want: str, limit: int) -> dict:
                     if len(leaf) >= limit:
                         truncated = True
                     else:
-                        entry = _leaf_entry(*pin, queried_bit)
+                        entry = _leaf_entry(*pin, fields, queried_bit)
                         entry["constant"] = info["constant"]
                         leaf.append(entry)
         if not reached and info["seed_status"] == "ok":
             info.update(seed_status="no_path", note=seed.NOTES["no_path"])
 
     out = {
-        "object": resolved.path, "bit": resolved.bit, "kind": resolved.kind,
+        "object": resolved.path, **resolved.selection(fields), "kind": resolved.kind,
         "label": snl.object_label(resolved.obj, resolved.kind),
         "bits_queried": len(bits),
         f"leaf_{want}": leaf,

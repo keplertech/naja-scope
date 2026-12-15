@@ -103,10 +103,17 @@ def _tool(*, annotations: ToolAnnotations) -> Callable:
     return decorator
 
 
+SignalBit = Annotated[
+    Optional[Union[int, str]],
+    Field(description="Bit index or inclusive range such as '7:4'. With a packed member "
+                      "suffix on the final path element, indices are LSB-relative to that member."),
+]
+
+
 class SignalTarget(BaseModel):
     model_config = ConfigDict(extra="forbid")
     path: List[str]
-    bit: Optional[int] = None
+    bit: SignalBit = None
 
 
 class AnnotationTarget(BaseModel):
@@ -135,7 +142,7 @@ def show_schematic_net(
     trace: Annotated[bool, Field(description="Draw the combinational fan-in cone back to flops, ports and blackboxes.")] = False,
     add: Annotated[bool, Field(description="Add to existing traces; false clears the drawing first.")] = True,
     color: Annotated[Optional[str], Field(description="Optional trace color, #rrggbb.")] = None,
-    bit: Annotated[Optional[int], Field(description="Bus bit index, separate from the literal name; omit for the whole object.")] = None,
+    bit: SignalBit = None,
 ) -> Dict[str, Any]:
     """Draw a pin's net or fan-in cone in the browser schematic. Returns a
     local viewer URL. Uses the current design; supports anonymous #id paths."""
@@ -146,8 +153,8 @@ def show_schematic_net(
 def export_schematic(
     file: Annotated[str, Field(description="Local destination .svg or .png file; existing file may be overwritten.")],
     instances: Annotated[Optional[List[List[str]]], Field(description="Scope instance paths to draw as boxes; excludes the top.")] = None,
-    nets: Annotated[Optional[List[SignalTarget]], Field(description="Scope pin/port paths for one-net traces; select bus bits.")] = None,
-    traces: Annotated[Optional[List[SignalTarget]], Field(description="Scope pin/port paths for combinational fan-in cones; select bus bits.")] = None,
+    nets: Annotated[Optional[List[SignalTarget]], Field(description="Pin/port paths for net traces, with optional bit index, range or packed member suffix.")] = None,
+    traces: Annotated[Optional[List[SignalTarget]], Field(description="Pin/port paths for fan-in cones, with optional bit index, range or packed member suffix.")] = None,
     view_options: Annotated[Optional[dict], Field(description="Drawing options as open_schematic; also title, caption, legend, hide_ui_glyphs for exports.")] = None,
     scale: Annotated[float, Field(description="PNG pixels per SVG pixel (0 < scale <= 64); ignored for SVG.")] = 1.0,
 ) -> Dict[str, Any]:
@@ -395,7 +402,7 @@ def reset_universe() -> Dict[str, Any]:
 def resolve(
     path: Annotated[
         List[str],
-        Field(description="List of exact names or #<id> segments; optional top first. Final term/net #<id> selects by id. Use the separate bit field."),
+        Field(description="List of exact names or #<id> segments; optional top first. Final term/net #<id> selects by id. A final element such as payload.header.flags selects a packed member when AST layout is available."),
     ],
     kind: Annotated[
         Optional[Literal["instance", "term", "net"]],
@@ -405,10 +412,12 @@ def resolve(
         Optional[int],
         Field(description="Maximum matches to return; defaults to 20 and is capped at 200."),
     ] = None,
-    bit: Annotated[Optional[int], Field(description="Bus bit index, separate from the literal name; omit for the whole object.")] = None,
+    bit: SignalBit = None,
 ) -> Dict[str, Any]:
     """Resolve a known hierarchical object path to instance, term, or net
-    descriptors with source references. Every list element is literal.
+    descriptors with source references. Exact names take precedence over a
+    packed member suffix. Selected bits include field and LSB-relative
+    field_bit when the retained SystemVerilog AST supplies layout.
     Example: path=["top", "u_uart", "tx_o"], bit=0. Use find when the path is
     unknown; use get_hierarchy to browse children. This read-only query requires
     a loaded design and returns did-you-mean suggestions on failure."""
@@ -517,13 +526,13 @@ def get_hierarchy(
 def get_drivers(
     path: Annotated[
         List[str],
-        Field(description="Exact hierarchical path to a term or net in the loaded design."),
+        Field(description="Exact hierarchical path to a term or net. A final element such as payload.header.flags selects a packed member when layout is available."),
     ],
     limit: Annotated[
         Optional[int],
         Field(description="Maximum endpoint entries; defaults to 20 and is capped at 200."),
     ] = None,
-    bit: Annotated[Optional[int], Field(description="Bus bit index, separate from the literal name; omit for the whole object.")] = None,
+    bit: SignalBit = None,
     kind: Annotated[Optional[Literal["term", "net"]],
                     Field(description="Disambiguate a port from a same-named net. Default prefers the port.")] = None,
 ) -> Dict[str, Any]:
@@ -533,7 +542,8 @@ def get_drivers(
     (FF/gate instances with pin, model, source ref) and top-level ports.
     Lowered assign glue is traversed rather than reported as an endpoint.
     Literal assign drivers include `constant` (0, 1, X, or Z); bus entries
-    include `queried_bit`; endpoint pin indices use `pin_bit`.
+    include `queried_bit`. Endpoint pin indices use `pin_bit`. Known packed
+    member offsets add field and field_bit.
     Check `seed_status` and `note` for an empty result. Each entry in
     `seed_diagnostics` gives the original bit's driver/load counts and
     status. `no_drivers` identifies an undriven bit and `aliased` includes
@@ -547,13 +557,13 @@ def get_drivers(
 def get_loads(
     path: Annotated[
         List[str],
-        Field(description="Exact hierarchical path to a term or net in the loaded design."),
+        Field(description="Exact hierarchical path to a term or net. A final element such as payload.header.flags selects a packed member when layout is available."),
     ],
     limit: Annotated[
         Optional[int],
         Field(description="Maximum endpoint entries; defaults to 20 and is capped at 200."),
     ] = None,
-    bit: Annotated[Optional[int], Field(description="Bus bit index, separate from the literal name; omit for the whole object.")] = None,
+    bit: SignalBit = None,
     kind: Annotated[Optional[Literal["term", "net"]],
                     Field(description="Disambiguate a port from a same-named net. Default prefers the port.")] = None,
 ) -> Dict[str, Any]:
@@ -563,6 +573,7 @@ def get_loads(
     readers
     (instances with pin, model, source ref) and top-level ports. Lowered assign
     glue is traversed rather than reported as an endpoint.
+    Known packed member offsets add field and LSB-relative field_bit.
     Check `seed_status` and `note` before concluding a signal has no readers.
     Each `seed_diagnostics` entry gives original driver/load counts, plus
     alias recovery details or the drivers and source-linked RTL reads when
@@ -576,7 +587,7 @@ def get_loads(
 def trace_cone(
     path: Annotated[
         List[str],
-        Field(description="Exact hierarchical path to the cone's root term or net."),
+        Field(description="Exact path to a term or net. A final element such as payload.header.flags selects a packed member when the retained AST supplies layout."),
     ],
     direction: Annotated[
         Literal["fanin", "fanout"],
@@ -586,13 +597,17 @@ def trace_cone(
         int,
         Field(description="Maximum listed endpoints per frontier kind; clamped to 1..200."),
     ] = 50,
-    bit: Annotated[Optional[int], Field(description="Bus bit index, separate from the literal name; omit for the whole object.")] = None,
+    bit: SignalBit = None,
     kind: Annotated[
         Optional[Literal["term", "net"]],
         Field(description="Disambiguate a path naming both a port and a net "
                           "(common: a submodule port and its internal net). "
                           "Default prefers the port."),
     ] = None,
+    attribute_bits: Annotated[
+        bool,
+        Field(description="Include seed indices on frontier entries and a capped reverse map of the seed-bit to frontier-bit pairs."),
+    ] = False,
 ) -> Dict[str, Any]:
     """Trace the combinational fanin/fanout cone of a term/net via naja's
     LogicCone. Use this for transitive logic reachability; use get_drivers or
@@ -608,7 +623,15 @@ def trace_cone(
     and a `frontier` of {flops, ports, blackboxes} with exact counts and lists
     capped at max_frontier (<=200) with a truncation marker; each frontier
     cell lists the `pins` reached (e.g. D vs. enable/reset inputs, or the Q
-    bits of a register driving a fanin root).
+    bits of a register driving a fanin root). Field annotations carry
+    field and LSB-relative field_bit wherever naja exposes packed offsets.
+    Multi-bit node_count and counts_by_kind sum the individual cones.
+    attribute_bits includes seed_bits on each listed entry and bit_attribution
+    with pair_count, pair_total, frontier_bit_total, seed_bit_total and
+    truncated. by_seed_bit rows reference [frontier key, row index] for
+    ports or [frontier key, row index, pins index] for cells. Indices start
+    at zero. Scalar seeds use null. The map shares the frontier list limits
+    and returns up to 2,000 pairs.
     Check `seed_status` and `note` before interpreting a trivial cone.
     `seed_diagnostics` lists each original bit's driver and load counts,
     with status ok, no_drivers, no_loads, constant, port_only, aliased or
@@ -619,7 +642,8 @@ def trace_cone(
     `cross_hierarchy` groups the flop frontier by top-level submodule and, under
     outside_root_subtree, names the frontier registers that live OUTSIDE the
     cone root's own subtree (the cross-hierarchy answer) — read it directly."""
-    return api.trace_cone(path, direction, max_frontier, bit=bit, kind=kind)
+    return api.trace_cone(path, direction, max_frontier, bit=bit, kind=kind,
+                          attribute_bits=attribute_bits)
 
 
 @_tool(annotations=READ_ONLY)
@@ -638,7 +662,7 @@ def get_source(
                           "upstream source (e.g. the RTL behind a Yosys "
                           "netlist cell) instead of its declaration."),
     ] = None,
-    bit: Annotated[Optional[int], Field(description="Bus bit index, separate from the literal name; omit for the whole object.")] = None,
+    bit: SignalBit = None,
 ) -> Dict[str, Any]:
     """Read the bounded source excerpt that produced an object (for example,
     an SV FF instance maps to its `always_ff` block; a netlist cell maps to its
@@ -718,7 +742,7 @@ def get_intent(
         Literal["auto", "type", "fsm_states", "parameters"],
         Field(description="Intent fact to retrieve; auto selects from the reference."),
     ] = "auto",
-    bit: Annotated[Optional[int], Field(description="Bus bit index, separate from the literal name; omit for the whole object.")] = None,
+    bit: SignalBit = None,
 ) -> Dict[str, Any]:
     """Retrieve source-level intent that netlist lowering erases (warm-only).
     Use when the answer is in the SystemVerilog or VHDL *type/declaration*, not

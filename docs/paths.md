@@ -1,17 +1,18 @@
 # Hierarchical paths
 
-Paths are JSON arrays of exact names. The top name is optional; `[]` denotes
-the top. No element is split, unescaped, trimmed, or interpreted as a bit
-select or glob by `resolve`. Use names exactly as returned by the tools.
-Verilog's source escape delimiter and trailing whitespace are not part of the
-name stored by the frontend: source `\d_in[0] ` has the name `d_in[0]`.
+Paths are JSON arrays of exact names. The top name is optional and `[]` denotes
+the top. Use names as returned by the tools. Verilog's source escape delimiter
+and trailing whitespace are omitted by the frontend, so source `\d_in[0] `
+has the name `d_in[0]`.
 
 ```json
 {"path": ["top", "u_core", "d_in"], "bit": 0, "kind": "term"}
 ```
 
-A returned descriptor's `path`, `bit`, and `kind` can be passed directly to
-`resolve`. The bit is an integer (including negative bus indices) or null.
+A returned descriptor's `path`, `bit`, and `kind` identify the object in
+`resolve`. Pass an integer for one bit, an inclusive string such as `"7:4"`
+for a range, or null for the whole signal. Ranges return flat bounds as
+`bit_range: [high, low]`. Join these bounds with `:` to repeat the selection.
 For a scalar literally named `d_in[0]`, use `["u_core", "d_in[0]"]` and omit
 `bit`. `["a.b"]` and `["a", "b"]` identify different instance occurrences.
 Names containing `/`, `$`, brackets, or spaces remain single elements.
@@ -34,6 +35,31 @@ Display labels `<pin #id>`, `<net #id>`, and `<#id>` are never parsed as paths.
 
 Missing names report the original zero-based element index, its value,
 the exact parent path, and close names visible at that level.
+
+## Packed members and bit attribution
+
+With `load_systemverilog(intent=True)`, signal queries can use a packed member
+suffix in the final path element, for example `["top", "req_o.a.be"]`.
+Exact names take precedence. Omit `bit` to query the whole member. A `bit` or
+range on a member uses zero-based offsets from its least significant end.
+In responses, `bit` and `label` still use the flat signal identity and
+`field` and `field_bit` give the deepest verified member and its LSB-relative
+offset. Frontier cell pin annotations appear in `pin_details`.
+
+The raw naja intent API exposes immediate packed struct member offsets.
+Nested package typedefs can be resolved through the same AST when one user
+database is loaded. Module-local and anonymous nested types and packed array
+elements need a recursive type export from najaeda. Bits without a verified
+member have no field annotation. Cold snapshots have no retained AST.
+
+`trace_cone(..., attribute_bits=True)` adds `seed_bits` to listed frontier
+entries and `bit_attribution.by_seed_bit` to the result. A reference such as
+`["ports", 2]` points to the third port entry. `["flops", 1, 0]` points to
+the first pin in the second flop entry. A scalar seed uses null as its bit.
+The map includes up to 2,000 pairs on the listed frontier. `pair_total`
+counts all distinct pairs, including entries omitted by `max_frontier`.
+`pair_count` counts returned pairs and `truncated` indicates omissions.
+Node counts and counts by node kind sum the individual seed-bit cones.
 
 ## Search
 

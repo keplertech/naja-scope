@@ -38,18 +38,19 @@ def pin_key(pin):
     return (tuple(ids) if ids is not None else (), term.getID(), bit_index(term))
 
 
-def _net_ref(seed):
-    return {"path": seed.path, "bit": seed.bit, "label": snl.object_label(seed.obj, "net")}
+def _net_ref(seed, fields):
+    return {"path": seed.path, **seed.selection(fields), "label": snl.object_label(seed.obj, "net")}
 
 
-def _pin_ref(pin):
+def _pin_ref(pin, fields):
     obj, ids = pin
     if ids is None:
         return {"path": [snl.top_design().getName(), snl.object_segment(obj, "term")],
-                "pin": snl.bit_label(obj)}
+                "pin": snl.bit_label(obj), **fields.annotations(obj)}
     inst = obj.getInstance()
+    term = obj.getBitTerm()
     out = {"path": snl.path_from_ids(ids), "model": inst.getModel().getName(),
-           "pin": snl.bit_label(obj.getBitTerm())}
+           "pin": snl.bit_label(term), **fields.annotations(term)}
     loc = snl.source_loc(inst)
     if loc:
         out["src"] = SrcRange.from_loc(loc).to_ref()
@@ -128,7 +129,7 @@ class Recovery:
     truncated: bool
 
 
-def _recover(seed, connections, want):
+def _recover(seed, connections, want, fields):
     """Walk against the query first, then look for useful endpoints in its direction."""
     opposite = "drivers" if want == "loads" else "loads"
     visited = {_key(seed)}
@@ -149,7 +150,8 @@ def _recover(seed, connections, want):
             truncated = True
             return None
         visited.add(key)
-        chain.append({"from": _net_ref(current), "to": _net_ref(peer), "cell": _pin_ref(pin)})
+        chain.append({"from": _net_ref(current, fields), "to": _net_ref(peer, fields),
+                      "cell": _pin_ref(pin, fields)})
         return peer, _connections(peer, peer.obj)
 
     anchor = seed
@@ -175,10 +177,10 @@ def _recover(seed, connections, want):
     return Recovery(anchor, list(endpoints.values()), chain, truncated)
 
 
-def diagnose_bits(resolved, bits, want, session):
+def diagnose_bits(resolved, bits, want, session, fields):
     evidence = None
     for bit in bits:
-        info, recovery = _explain(resolved, bit, want)
+        info, recovery = _explain(resolved, bit, want, fields)
         if resolved.kind == "net" and info["seed_status"] == "no_loads":
             # Source ranges and lowered cells refer to the declaration as a whole.
             if evidence is None:
@@ -187,7 +189,7 @@ def diagnose_bits(resolved, bits, want, session):
         yield bit, info, recovery
 
 
-def _explain(resolved, bit, want):
+def _explain(resolved, bit, want, fields):
     """Return original-bit counts and any recovery; both use raw SNL connectivity."""
     connections = _connections(resolved, bit)
     drivers, loads = connections.drivers, connections.loads
@@ -200,12 +202,12 @@ def _explain(resolved, bit, want):
     elif not getattr(connections, want):
         status = "no_" + want
         if resolved.kind == "net":
-            recovery = _recover(net_seed(bit, resolved.owner), connections, want)
+            recovery = _recover(net_seed(bit, resolved.owner), connections, want, fields)
             if recovery.endpoints:
                 status = "aliased"
                 extra["alias_chain"] = recovery.chain
                 extra["alias_endpoints"] = [
-                    _pin_ref(pin) for pin in recovery.endpoints[:MAX_DIAGNOSTIC_PINS]]
+                    _pin_ref(pin, fields) for pin in recovery.endpoints[:MAX_DIAGNOSTIC_PINS]]
                 if len(recovery.endpoints) > MAX_DIAGNOSTIC_PINS:
                     extra["alias_endpoints_truncated"] = True
             if recovery.truncated:
@@ -213,7 +215,7 @@ def _explain(resolved, bit, want):
         if status != "aliased":
             pins = drivers if want == "loads" else loads
             key = "drivers" if want == "loads" else "loads"
-            extra[key] = [_pin_ref(pin) for pin in pins[:MAX_DIAGNOSTIC_PINS]]
+            extra[key] = [_pin_ref(pin, fields) for pin in pins[:MAX_DIAGNOSTIC_PINS]]
             if len(pins) > MAX_DIAGNOSTIC_PINS:
                 extra[key + "_truncated"] = True
     elif all(ids is None for _, ids in drivers + loads):
@@ -224,7 +226,7 @@ def _explain(resolved, bit, want):
     if extra.get("alias_truncated"):
         note += " The alias walk reached its limit."
     return {"bit": bit_index(bit), "driver_count": len(drivers), "load_count": len(loads),
-            "seed_status": status, "note": note, **extra}, recovery
+            "seed_status": status, "note": note, **fields.annotations(bit), **extra}, recovery
 
 
 def summarize(diagnostics):
