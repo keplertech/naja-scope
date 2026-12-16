@@ -49,9 +49,22 @@ def cva6_session():
             raise
         layout = os.environ.get("NAJA_SCOPE_CVA6_LAYOUT", "release")
         expected = {
-            "release": (21, 10, {"and_2": 5, "not_1": 4, "or_2": 1, "naja_mux2__w111": 1}),
-            "main-rv32": (13, 8, {"and_2": 3, "not_1": 2}),
-            "main-rv64": (11, 9, {"and_2": 1, "not_1": 1}),
+            "release": (19, 10, {
+                "naja_bitwise_and__n2_w1": 3,
+                "naja_bitwise_and__n2_w2": 1,
+                "naja_bitwise_not__n1_w1": 2,
+                "naja_bitwise_not__n1_w2": 1,
+                "naja_bitwise_or__n2_w1": 1,
+                "naja_mux2__w111": 1,
+            }),
+            "main-rv32": (11, 8, {
+                "naja_bitwise_and__n2_w1": 1,
+                "naja_bitwise_and__n2_w2": 1,
+                "naja_bitwise_not__n1_w2": 1,
+            }),
+            "main-rv64": (11, 9, {
+                "naja_bitwise_and__n2_w1": 1, "naja_bitwise_not__n1_w1": 1,
+            }),
         }[layout]
         if layout == "release":
             path = ["cva6"]

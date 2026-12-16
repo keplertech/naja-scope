@@ -140,16 +140,14 @@ def main():
           f"{frontier['blackbox_count']} black box(es)")
     homes = sorted({tuple(f["path"][:len(core) + 1]) for f in frontier["flops"]})
     print(f"  frontier lives in : {homes}")
-    # On v5.3.0 the request is registered inside the AXI adapter: its I/D-cache data
-    # FIFOs are not fall-through, so the true fan-in stops at the adapter's
-    # FIFO storage and state registers. najaeda <=0.7.27 over-approximated
-    # this, running through the FIFOs into the caches (~2.5M nodes).
-    # Current CVA6 uses HPDcache for RV64 too: the frontier includes the
-    # cache and arbitration state, and some request bits depend on input ports.
+    # The v5.3.0 RV32 target and both modern targets use HPDcache. The
+    # v5.3.0 default RV64 target uses a write-through cache with an AXI
+    # adapter; its non-fall-through FIFOs bound the register frontier.
     assert frontier["flop_count"] > 0, "expected a non-trivial register frontier"
     assert frontier["blackbox_count"] == 0, "cone should fully traverse combinational logic"
-    if MODERN:
-        cache = next(c['path'] for c in children if c['model'] == 'cva6_hpdcache_subsystem')
+    if MODERN or TARGET_CFG == "cv32a6_imac_sv32":
+        cache, = (c["path"] for c in (children if MODERN else submodules)
+                  if c["model"] == "cva6_hpdcache_subsystem")
         assert all(f['path'][:len(cache)] == cache for f in frontier['flops']), (
             "expected noc_req_o's register frontier inside HPDcache")
     else:

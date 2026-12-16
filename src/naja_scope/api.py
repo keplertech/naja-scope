@@ -797,9 +797,10 @@ def show_schematic_net(path: List[str], trace: bool = False, add: bool = True,
 @serialized
 def export_schematic(file: str, instances: Optional[List[List[str]]] = None,
                      nets: Optional[List[dict]] = None, traces: Optional[List[dict]] = None,
-                     view_options: Optional[dict] = None, scale: float = 1.0) -> dict:
+                     view_options: Optional[dict] = None, scale: float = 1.0,
+                     trace_per_bit: bool = False) -> dict:
     from .schematic import export_schematic as export
-    return export(file, instances, nets, traces, view_options, scale)
+    return export(file, instances, nets, traces, view_options, scale, trace_per_bit)
 
 
 @serialized

@@ -219,6 +219,12 @@ def test_net_trace_and_view_options_protocol(viewer):
         assert message["trace"] is True
         api.show_schematic_net(['top', 'single'])
         assert receive(ws, "show_net")["bit"] == 7
+        api.show_schematic_net(["top", "data"], trace=True, bit="3:1")
+        message = receive(ws, "show_net")
+        assert message["bits"] == [3, 2, 1]
+        assert message["trace"] is True
+        api.show_schematic_net(["top", "data"])
+        assert receive(ws, "show_net")["bits"] == [3, 2, 1, 0]
     # Traces and drawing options are replayed to a newly connected viewer.
     with connect(opened["url"]) as ws:
         ws.send(json.dumps({"request": "load_root"}))
@@ -254,7 +260,7 @@ def test_headless_exports(viewer, tmp_path):
 
 
 def test_new_tool_validation(viewer, tmp_path):
-    for kwargs in ({"path": ['top', 'data']}, {"path": ["top", "data"], "bit": 2, "color": "bad"},
+    for kwargs in ({"path": ["top", "data"], "bit": "4:1"}, {"path": ["top", "data"], "bit": 2, "color": "bad"},
                    {"path": ["top", "data"], "bit": 2, "trace": "yes"}):
         with pytest.raises(ScopeError):
             api.show_schematic_net(**kwargs)
@@ -264,6 +270,7 @@ def test_new_tool_validation(viewer, tmp_path):
     svg = tmp_path / "bad.svg"
     for kwargs in ({}, {"instances": ["top"]}, {"nets": [['top', 'data']]},
                    {"instances": [['top', 'named']] * 201}, {"instances": ['top', 'named']},
+                   {"nets": [{"path": ["top", "data"]}] * 51},
                    {"nets": [{"path": ["top", "data"], "bit": 2}], "view_options": {"group_by": "invalid"}}):
         with pytest.raises(ScopeError):
             api.export_schematic(str(svg), **kwargs)

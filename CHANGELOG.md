@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0
+
+- Require najaeda 0.8.12 or newer for word-level RTL lowering, SystemVerilog
+  constant propagation, and improved latch inference.
+- Resolve packed SystemVerilog members and inclusive bit ranges in signal
+  queries. Pass `attribute_bits=True` to trace which seed bits reach each
+  frontier port or cell pin.
+- Find instances by source or elaborated model name. Report why a cone or
+  connectivity query is empty, with RTL read sites and follow-up paths
+  where available.
+- Require naja-schematic >=0.6.3,<0.7 for the schematic extra. Draw whole
+  named buses, ranges and packed members as single traces. Pass
+  `trace_per_bit=True` to color each bit's fan-in separately in an export.
+- A second SystemVerilog load replaces the current design after validating
+  its input paths.
+
 ## 0.3.1
 
 - Address unnamed terms and nets with final `#<id>` path segments. Use the
