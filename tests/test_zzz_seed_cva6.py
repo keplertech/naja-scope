@@ -52,11 +52,18 @@ def test_perf32_unloaded_data_misaligned(perf32_lsu):
 def test_perf32_load_byte_enables(perf32_lsu):
     out = api.trace_cone(perf32_lsu + ["be_i"], "fanout", attribute_bits=True)
     ports = out["frontier"]["ports"]
-    assert {p["bit"]: p["seed_bits"] for p in ports} == {463 + i: [i] for i in range(4)}
+    request, = api.resolve(["cva6_example_obi", "noc_req_o.obi_load_req"],
+                           kind="term")["matches"]
+    _, load_request_lsb = request["bit_range"]
+    # The upstream fetch-flush member shifted the packed bus by two bits.
+    # Byte enables still occupy bits 86–89 within the load request.
+    assert {p["bit"]: p["seed_bits"] for p in ports} == {
+        load_request_lsb + 86 + i: [i] for i in range(4)
+    }
     for port in ports:
         # The current raw API supplies only the outer member here.
         assert port["field"] == "obi_load_req"
-        assert port["field_bit"] == port["bit"] - 377
+        assert port["field_bit"] == port["bit"] - load_request_lsb
     attribution = out["bit_attribution"]
     assert not attribution["truncated"]
     assert attribution["pair_total"] == attribution["pair_count"]

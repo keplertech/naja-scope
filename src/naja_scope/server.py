@@ -138,7 +138,7 @@ def open_schematic(
 
 @_tool(annotations=SESSION_MUTATION)
 def show_schematic_net(
-    path: Annotated[List[str], Field(description="Pin/port names or final #<term_id>, e.g. ['top', '#0', '#1']; select a bus bit with bit.")],
+    path: Annotated[List[str], Field(description="Pin/port path, with an optional packed member suffix or final #<term_id>. For a named bus, omit bit to draw the whole bus.")],
     trace: Annotated[bool, Field(description="Draw the combinational fan-in cone back to flops, ports and blackboxes.")] = False,
     add: Annotated[bool, Field(description="Add to existing traces; false clears the drawing first.")] = True,
     color: Annotated[Optional[str], Field(description="Optional trace color, #rrggbb.")] = None,
@@ -157,14 +157,15 @@ def export_schematic(
     traces: Annotated[Optional[List[SignalTarget]], Field(description="Pin/port paths for fan-in cones, with optional bit index, range or packed member suffix.")] = None,
     view_options: Annotated[Optional[dict], Field(description="Drawing options as open_schematic; also title, caption, legend, hide_ui_glyphs for exports.")] = None,
     scale: Annotated[float, Field(description="PNG pixels per SVG pixel (0 < scale <= 64); ignored for SVG.")] = 1.0,
+    trace_per_bit: Annotated[bool, Field(description="Give each bit of a multi-bit fan-in trace its own color.")] = False,
 ) -> Dict[str, Any]:
     """Export a fresh schematic from the loaded design without a browser.
-    Supply 1–200 total targets. Returns file, format and byte size, without
+    Supply 1–200 instances and selected signal bits in total. Returns file, format and byte size, without
     embedding image data. Browser annotations and traces are independent."""
     return api.export_schematic(file, instances,
                                 [n.model_dump() for n in nets] if nets is not None else None,
                                 [t.model_dump() for t in traces] if traces is not None else None,
-                                view_options, scale)
+                                view_options, scale, trace_per_bit)
 
 
 @_tool(annotations=SESSION_MUTATION)

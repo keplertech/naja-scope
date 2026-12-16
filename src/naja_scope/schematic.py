@@ -6,8 +6,6 @@ import atexit
 import re
 from pathlib import Path
 
-from najaeda import naja
-
 from . import snl
 from .errors import ScopeError
 from .resolve import resolve_path
@@ -15,6 +13,7 @@ from .runtime import DESIGN_LOCK, add_change_listener, serialized
 from .session import SESSION
 
 MAX_ANNOTATIONS = 200
+MAX_TARGET_BITS = 200
 _viewer = None
 
 
@@ -24,11 +23,11 @@ def _package():
         # Import the required public entry points so older installations get
         # the same actionable error as a missing optional dependency.
         from naja_schematic import ViewerServer, export_svg, export_png
-        version = tuple(int(n) for n in naja_schematic.__version__.split(".")[:2])
-        if version < (0, 5):
+        version = tuple(int(n) for n in naja_schematic.__version__.split(".")[:3])
+        if version < (0, 6, 3):
             raise ImportError("naja-schematic is too old")
     except ImportError as exc:
-        raise ScopeError('Schematic tools require naja-schematic>=0.5.0; '
+        raise ScopeError('Schematic tools require naja-schematic>=0.6.3; '
                          'install "naja-scope[schematic]".') from exc
     return naja_schematic
 
@@ -54,16 +53,16 @@ def _resolve_one(path, kind, bit=None):
     return matches[0]
 
 
-def _pins(resolved):
-    if resolved.bit is None and resolved.bit_range is None and snl.obj_width(resolved.obj) != 1:
-        raise ScopeError("Select a bus bit or range for a schematic net or trace.")
-    if resolved.bit_range is not None and resolved.bit_range[0] - resolved.bit_range[1] >= 200:
-        raise ScopeError("Select at most 200 schematic targets.")
+def _pin_target(resolved):
+    selection = resolved.bit
+    width = snl.obj_width(resolved.obj)
+    if resolved.bit_range is not None:
+        selection = resolved.bit_range
+        high, low = selection
+        width = high - low + 1
     # IDs preserve anonymous instances and names containing punctuation.
-    # The terminal ID avoids a second name-based lookup upstream.
     ids = list(resolved.owner.snlpath.getInstanceIDs())
-    return [(ids, bit.getID(), bit.getBit() if isinstance(bit, naja.SNLBusTermBit) else None)
-            for bit in resolved.bits()]
+    return (ids, resolved.obj.getID(), selection), width
 
 
 def _server():
@@ -124,15 +123,16 @@ def open_schematic(path=None, view_options=None):
 def show_schematic_net(path, trace=False, add=True, color=None, bit=None):
     SESSION.require_top()
     resolved = _resolve_one(path, "term", bit)
-    pins = _pins(resolved)
+    pin, width = _pin_target(resolved)
+    if width > MAX_TARGET_BITS:
+        raise ScopeError(f"Select at most {MAX_TARGET_BITS} schematic targets.")
     if type(trace) is not bool or type(add) is not bool:
         raise ScopeError("Schematic trace and add must be booleans.")
     if color is not None and (not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color)):
         raise ScopeError("Schematic color must be #rrggbb.")
     try:
         viewer = _server()
-        for index, pin in enumerate(pins):
-            viewer.show_net(pin, trace=trace, add=add or index > 0, color=color)
+        viewer.show_net(pin, trace=trace, add=add, color=color)
     except (ValueError, TypeError) as exc:
         raise ScopeError(str(exc)) from exc
     return {"url": viewer.url, "path": resolved.path, **resolved.selection(),
@@ -141,7 +141,7 @@ def show_schematic_net(path, trace=False, add=True, color=None, bit=None):
 
 @serialized
 def export_schematic(file, instances=None, nets=None, traces=None,
-                     view_options=None, scale=1.0):
+                     view_options=None, scale=1.0, trace_per_bit=False):
     SESSION.require_top()
     if not isinstance(file, str) or not file:
         raise ScopeError("Provide a destination .svg or .png file.")
@@ -149,6 +149,8 @@ def export_schematic(file, instances=None, nets=None, traces=None,
     suffix = destination.suffix.lower()
     if suffix not in (".svg", ".png"):
         raise ScopeError("Schematic export file must end in .svg or .png.")
+    if type(trace_per_bit) is not bool:
+        raise ScopeError("Schematic trace_per_bit must be a boolean.")
     groups = [group if group is not None else [] for group in (instances, nets, traces)]
     if any(not isinstance(group, list) for group in groups) or not 1 <= sum(map(len, groups)) <= 200:
         raise ScopeError("Provide lists containing 1 to 200 total instances, nets or traces.")
@@ -158,15 +160,16 @@ def export_schematic(file, instances=None, nets=None, traces=None,
     def target(item):
         if not isinstance(item, dict) or set(item) - {"path", "bit"}:
             raise ScopeError("Net and trace targets must be objects with path and optional bit.")
-        return _pins(_resolve_one(item.get("path"), "term", item.get("bit")))
-    pins = [pin for item in groups[1] for pin in target(item)]
-    cones = [pin for item in groups[2] for pin in target(item)]
-    if len(insts) + len(pins) + len(cones) > 200:
-        raise ScopeError("Select at most 200 schematic targets.")
+        return _pin_target(_resolve_one(item.get("path"), "term", item.get("bit")))
+    pins = [target(item) for item in groups[1]]
+    cones = [target(item) for item in groups[2]]
+    if len(insts) + sum(width for _, width in pins + cones) > MAX_TARGET_BITS:
+        raise ScopeError(f"Select at most {MAX_TARGET_BITS} schematic targets.")
     options = _options(view_options)
     package = _package()
-    kwargs = dict(instances=insts, nets=pins, traces=cones, view_options=options,
-                  source_roots=tuple(SESSION.source_dirs))
+    kwargs = dict(instances=insts, nets=[pin for pin, _ in pins],
+                  traces=[pin for pin, _ in cones], view_options=options,
+                  source_roots=tuple(SESSION.source_dirs), trace_per_bit=trace_per_bit)
     try:
         if suffix == ".png":
             package.export_png(path=str(destination), scale=scale, **kwargs)

@@ -55,8 +55,8 @@ turns your design into something an agent can *navigate*:
 - 💡 **Recover design intent** — enum state names, struct/union fields, and
   parameter formulas that normally vanish when a design is elaborated.
 
-Requires **najaeda 0.8.5 or newer**. See the
-[0.3.1 release notes](https://github.com/keplertech/naja-scope/blob/main/docs/releases/0.3.1.md)
+Requires **najaeda 0.8.12 or newer**. See the
+[0.4.0 release notes](https://github.com/keplertech/naja-scope/blob/main/docs/releases/0.4.0.md)
 for test results and snapshot migration requirements.
 
 Works on **RTL and gate-level netlists** alike: load elaborated SystemVerilog
@@ -368,7 +368,7 @@ RISC-V SoC — see [`examples/core_v_mcu_demo.sh`](examples/core_v_mcu_demo.sh))
 
 ## Optional browser schematic
 
-Requires **naja-schematic 0.5.x**:
+The schematic extra requires **naja-schematic >=0.6.3,<0.7**.
 
 ```bash
 pip install "naja-scope[schematic]"
@@ -399,6 +399,11 @@ Restart the MCP server after installation. Load a design as usual, then use:
   use its ports instead.
   Returns the local file path, format and byte size; overwrites an existing
   file. The renderer is included in supported platform wheels.
+
+Omit `bit` to draw a whole named bus. Use `bit="7:4"` for an inclusive
+range, or a final segment such as `request.header` for a packed member
+when the SystemVerilog AST is loaded. Set `trace_per_bit=True` on
+`export_schematic` to color each bit's fan-in separately.
 
 `open_schematic` and `export_schematic` accept `view_options`, for example
 `{"instance_label": "both", "max_sinks": 16, "group_by": "role"}`.

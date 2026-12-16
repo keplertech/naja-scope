@@ -247,3 +247,16 @@ still fails with the same six unsupported elements. #3594 is open with three
 comments. CORE-V-MCU goldens were reviewed: five reset FIFO arrays became
 memories (172 bits moved, storage total unchanged). See
 `docs/validation/najaeda-0.8.5-2026-12-04.md`. No publication was performed.
+
+### 2026-12-16 recheck with published najaeda 0.8.12
+
+The 0.4.0 candidate uses najaeda 0.8.12 (engine `62a2c65`) and optional
+naja-schematic 0.6.3. CVA6's latest release remains v5.3.0. The demo pins
+main `2c4f9f45a50b283fd0f7346afd67f18b42f6135d`; both RV32 and RV64
+tours and fresh snapshot reloads pass. The hardware hierarchy and
+cross-stage assertions are preserved. Exact leaf histograms reflect
+native word-level lowering, including on the rebuilt v5.3.0 RV32 snapshot.
+Upstream CVA6 #3594 remains open with three comments. The separate
+`fpga_linux_cv32a6` target still fails on four instances of unsupported
+initialization at three source sites. See `docs/releases/0.4.0.md` for
+snapshot hashes, the OBI layout change and the CORE-V-MCU comparison.

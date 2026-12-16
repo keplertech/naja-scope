@@ -146,9 +146,9 @@ From your AI assistant, in natural language:
 see naja-scope on something that actually needs it, [`cva6_demo.py`](cva6_demo.py)
 runs the same kind of tour against [CVA6](https://github.com/openhwgroup/cva6),
 a production RISC-V core. The demo pins upstream `main` revision
-`c6ef9a6b53272c1e708ef2ba85229a57eb4a4f4f` (checked 2026-12-04), with
+`2c4f9f45a50b283fd0f7346afd67f18b42f6135d` (checked 2026-12-16), with
 its pinned submodules and the HPDcache patch required by CVA6's own
-`flows/repo_config/dependencies.yml`. It uses najaeda 0.8.5 or newer.
+`flows/repo_config/dependencies.yml`. The exact regression counts use najaeda 0.8.12.
 
 ```sh
 ./examples/cva6_demo.sh
@@ -184,9 +184,9 @@ It shows:
   `cva6_pipeline` and `cva6_hpdcache_subsystem`. The tour resolves wrapper and
   generate instances by model, retaining the returned paths.
 - **Hierarchy with glue counted separately** — the RV64 pipeline has nine
-  submodules and two primitive leaves, with 2,427 assigns hidden. RV32
-  `summit_saentis` disables performance counters: eight submodules, five
-  primitive leaves and 1,818 assigns. Exact models and pagination are checked.
+  submodules and two primitive leaves, with 2,624 assigns hidden. RV32
+  `summit_saentis` disables performance counters: eight submodules, three
+  primitive leaves and 1,919 assigns. Exact models and pagination are checked.
 - **A divider register and its RTL** — `get_drivers` resolves `state_q` to
   its async-reset flop in `serdiv.sv`; `get_source` retrieves that register.
 - **A cross-stage cone** — `state_d` reaches CSR privilege state and the
@@ -194,8 +194,8 @@ It shows:
   frontier paths, because `cross_hierarchy` groups at the first level below
   the top and the new upstream wrappers contain the whole pipeline.
 - **A whole-port cone** — `noc_req_o` reaches HPDcache registers and external
-  inputs. Both RV32 and RV64 now use HPDcache; the old write-through-cache
-  AXI-adapter-only frontier is retained as an assertion for the legacy tour.
+  inputs. Both modern targets and v5.3.0 RV32 use HPDcache. The v5.3.0
+  RV64 tour checks the write-through cache's AXI adapter frontier.
 
 Set `CVA6_SAVE_SNAPSHOT=/path/to/new-snapshot` to save and reload a fresh
 snapshot and verify its content hash. CI runs both modern configurations,
@@ -204,10 +204,9 @@ then checks all three cone/hierarchy regressions on those snapshots with
 `NAJA_SCOPE_CVA6_SNAPSHOT=/path/to/new-snapshot`. The default test layout
 remains `release` for the historical RV32 v5.3.0 cache.
 
-The FPGA target `fpga_linux_cv32a6` currently fails on unsupported memory
-initialization and sequential lowering in najaeda 0.8.5. It is not substituted
-for `summit_saentis` or blackboxed. See the
-[validation record](../docs/validation/najaeda-0.8.5-2026-12-04.md).
+The separate FPGA target `fpga_linux_cv32a6` still fails on unsupported
+memory and register initialization in najaeda 0.8.12. See the
+[0.4.0 release notes](../docs/releases/0.4.0.md).
 
 This is the same tour that runs in CI as a regression
 (`.github/workflows/cva6-demo.yml`) — MCP-only, no agent, so it's
@@ -252,8 +251,8 @@ pre-flattening step — in about 10 seconds, and shows:
   clock-gate/mux/inverter cells, ...) resolve as `AutoBlackBox` models instead
   of failing the load — matching naja core's own `core_v_mcu` regression case
   reference list exactly.
-- **Design scale** — 303,020 flattened leaf instances, 6,588 sequential
-  instances and 320 distinct elaborated module variants with najaeda 0.8.5,
+- **Design scale** — 190,491 flattened leaf instances, 6,976 sequential
+  instances and 320 distinct elaborated module variants with najaeda 0.8.12,
   in one `get_stats` call. Word-wide native primitives count as one instance.
 - **A clock net traced through renamed ports** — a `pulp_sync_wedge` CDC
   synchronizer buried six levels deep in the eFPGA subsystem has a `clk_i`

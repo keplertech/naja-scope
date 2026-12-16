@@ -76,6 +76,36 @@ def test_select_field_and_range(packed_design):
         api.get_drivers(["req_o.a.be"], bit="3:0")
 
 
+def test_export_packed_member_by_bit(packed_design, tmp_path):
+    pytest.importorskip("naja_schematic")
+    file = tmp_path / "member.svg"
+    api.export_schematic(str(file), traces=[{"path": ["req_o.a.be"]}],
+                         trace_per_bit=True, view_options={"legend": True})
+    svg = file.read_text(encoding="utf-8")
+    assert all(f"req_o[{bit}]" in svg for bit in (7, 6, 5))
+    assert "req_o[4]" not in svg
+
+
+def test_word_level_bitwise_cone_preserves_lanes(tmp_path):
+    source = tmp_path / "lanes.sv"
+    source.write_text(
+        "module lanes(input logic [3:0] a, b, output logic [3:0] y);\n"
+        "    assign y = a & b;\n"
+        "endmodule\n",
+        encoding="utf-8",
+    )
+    api.reset_universe()
+    try:
+        api.load_systemverilog([str(source)])
+        gate, = api.find(model_pattern="naja_bitwise_and__n2_w4", leaf=True)["matches"]
+        assert gate["model"] == "naja_bitwise_and__n2_w4"
+        out = api.trace_cone(["lanes", "y"], "fanin", attribute_bits=True)
+        assert _targets(out) == {i: {f"a[{i}]", f"b[{i}]"} for i in range(4)}
+        assert out["cell_count"] == 1
+    finally:
+        api.reset_universe()
+
+
 def test_attribution_limits_and_mcp_parity(packed_design, monkeypatch):
     from naja_scope.server import mcp
 
