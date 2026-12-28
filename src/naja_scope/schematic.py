@@ -24,10 +24,10 @@ def _package():
         # the same actionable error as a missing optional dependency.
         from naja_schematic import ViewerServer, export_svg, export_png
         version = tuple(int(n) for n in naja_schematic.__version__.split(".")[:3])
-        if version < (0, 6, 3):
+        if version < (0, 8, 0):
             raise ImportError("naja-schematic is too old")
     except ImportError as exc:
-        raise ScopeError('Schematic tools require naja-schematic>=0.6.3; '
+        raise ScopeError('Schematic tools require naja-schematic>=0.8.0; '
                          'install "naja-scope[schematic]".') from exc
     return naja_schematic
 

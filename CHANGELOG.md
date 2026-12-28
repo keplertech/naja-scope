@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- Require najaeda 0.8.14 or newer and, for the schematic extra,
+  naja-schematic >=0.8.0,<0.9. Rebuild snapshots made with older releases.
+- Add `find_source`: from lines of an RTL file to the cells, instances or
+  signals they became in the design.
+- `get_source` shows the whole continuous assignment a cell was lowered from,
+  and returns its range in `statement`.
+- Accept the `group_expressions` view option, which draws the operators of one
+  RTL expression as a single box.
+
 ## 0.4.0
 
 - Require najaeda 0.8.12 or newer for word-level RTL lowering, SystemVerilog

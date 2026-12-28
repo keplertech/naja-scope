@@ -116,6 +116,28 @@ NAJA_SCOPE_CVA6_DAMMASTOCK_REPO=/path/to/cva6 \
   python -m pytest -q -s tests/test_zzz_model_search_cva6.py
 ```
 
+## From source lines to paths
+
+`find_source(file, line, end_line=None, scope=None)` is the reverse of
+`get_source`. `file` can be spelled as in a `src` reference, as a path on
+disk, or as a trailing part of a path such as `"rtl/uart.sv"`; a part that
+fits several files is an error listing them. The source file is not read, so
+line numbers are those of the loaded version.
+
+The response gives the first `relation` that has a result:
+
+| Relation | Matches |
+| --- | --- |
+| `cell` | Instances made from the lines. Only the closest source ranges are kept: the adder on a line rather than the register of the `always_ff` block around it. |
+| `statement` | Cells of a continuous assignment that covers the lines. |
+| `module` | Instances of a module whose definition starts there. |
+| `assign` | Signals driven by plain assignments such as `assign a = b`, which make no cell. `bits` lists the driven bits of a partial assignment. |
+| `declaration` | Ports and nets declared there. |
+
+`total` counts occurrences over the searched hierarchy, and `scope` limits
+the search to an instance and its descendants. A null `relation` means that
+the design has objects from the file but none from these lines.
+
 ## Tool and result changes
 
 All path-taking tools require arrays, including hierarchy, statistics,

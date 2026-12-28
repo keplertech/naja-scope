@@ -9,7 +9,7 @@
 # fpu_div_sqrt_mvp submodule for the F/D FPU) — not the corev_apu/verif/docs
 # submodule set, which naja-scope never parses.
 
-CVA6_REF="${CVA6_REF:-2c4f9f45a50b283fd0f7346afd67f18b42f6135d}"
+CVA6_REF="${CVA6_REF:-bc70d82da186048a64b95060fb22f388895a2909}"
 CVA6_REPO_URL="${CVA6_REPO_URL:-https://github.com/openhwfoundation/cva6.git}"
 _CVA6_CLONED=0
 

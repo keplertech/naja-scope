@@ -128,7 +128,7 @@ class AnnotationTarget(BaseModel):
 @_tool(annotations=SESSION_MUTATION)
 def open_schematic(
     path: Annotated[Optional[List[str]], Field(description="Instance path to focus; omit for the top.")] = None,
-    view_options: Annotated[Optional[dict], Field(description="Drawing options: instance_label (name/model/both), sink_rows, max_sinks (0 = all), group_by (model/hierarchy/role/pin), convergence_outline.")] = None,
+    view_options: Annotated[Optional[dict], Field(description="Drawing options: instance_label (name/model/both), sink_rows, max_sinks (0 = all), group_by (model/hierarchy/role/pin), convergence_outline, group_expressions (true draws the operators of one RTL expression as a single box).")] = None,
 ) -> Dict[str, Any]:
     """Serve an interactive browser schematic of the current design. Returns a
     local URL to open on the MCP server's machine; requires the schematic extra.
@@ -672,9 +672,47 @@ def get_source(
     instantiation line). Use when exact source text is needed; use get_intent
     for typedef/enum/parameter semantics. When the response lists `origins`
     (e.g. Yosys src attributes), call again with origin=N to read that RTL.
+    A cell lowered from a continuous assignment has `statement`, and the text
+    covers that whole assignment. Use find_source to go from lines to objects.
     Returns object, file, start/end range, text, and truncation status without
     modifying files; missing paths and source ranges return structured errors."""
     return api.get_source(path, context_lines, origin, bit=bit)
+
+
+@_tool(annotations=READ_ONLY)
+def find_source(
+    file: Annotated[
+        str,
+        Field(description="Source file as shown in a `src` reference, its path on disk, or an unambiguous trailing part such as \"uart.sv\"."),
+    ],
+    line: Annotated[int, Field(description="First source line, 1-based.")],
+    end_line: Annotated[
+        Optional[int],
+        Field(description="Last line, inclusive; omit for a single line."),
+    ] = None,
+    scope: Annotated[
+        Optional[List[str]],
+        Field(description="Instance path; search only its descendants. Omit for the whole design."),
+    ] = None,
+    limit: Annotated[
+        Optional[int],
+        Field(description="Page size; defaults to 20 and is capped at 200."),
+    ] = None,
+    cursor: Annotated[
+        Optional[str],
+        Field(description="Opaque next_cursor from the previous response."),
+    ] = None,
+) -> Dict[str, Any]:
+    """Find what source lines became in the elaborated design: the reverse of
+    get_source. Example: file="uart.sv", line=42. Use it to go from an RTL line
+    (a diff, a lint message, a grep hit) to paths for trace_cone, get_drivers
+    or export_schematic. Returns the first `relation` with a result: `cell`
+    (instances made from the lines, closest range first: operators rather than
+    the registers of an enclosing always block), `statement` (cells of an
+    assignment covering them), `module` (instances of a module defined there),
+    `assign` (signals driven by plain assignments, with `bits` when partial) or
+    `declaration` (ports and nets). `total` counts every occurrence."""
+    return api.find_source(file, line, end_line, scope, limit, cursor)
 
 
 @_tool(annotations=READ_ONLY)
