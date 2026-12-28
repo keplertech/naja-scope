@@ -140,3 +140,16 @@ def test_default_timescale_without_top_with_flist(tmp_path):
 def test_default_timescale_rejects_invalid_filelist_tokens(timescale):
     with pytest.raises(ScopeError, match="default_timescale"):
         api.load_systemverilog(default_timescale=timescale)
+
+
+def test_latched_signal_into_unknown_module(tmp_path):
+    """naja #745: a blackbox pin of unknown direction is not a second driver."""
+    source = tmp_path / "latched.sv"
+    source.write_text("module top(input en, input [3:0] d);\n  reg [3:0] q;\n"
+                      "  unknown_macro u_macro(.i(q));\n"
+                      "  always @(*) if (en) q = d;\nendmodule\n")
+    try:
+        api.load_systemverilog([str(source)], top="top", allow_unknown_designs=True)
+        assert api.get_stats()["flat_register_bits"] == 4
+    finally:
+        api.reset_universe()

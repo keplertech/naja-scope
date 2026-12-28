@@ -86,17 +86,17 @@ def main():
     print(f"  sequential instances    : {stats['flat_sequential']:,}")
     print(f"  modeled register bits   : {stats['flat_register_bits']:,}")
     print(f"  distinct model variants : {stats['total_models']}")
-    # najaeda 0.8.12 preserves word-level operators. It also adds 384 latch
-    # bits in tpram_wrap and 4 in dmi_jtag_tap, with the remaining sequential
-    # model counts and memory capacity unchanged. See the 0.4.0 release notes.
-    assert stats["flat_leaves"] == 190_491, "elaborated leaf count drifted"
-    assert stats["flat_sequential"] == 6_976, "sequential instance count drifted"
+    # najaeda 0.8.14 keeps the 384 latch bits of tpram_wrap and drops the four
+    # false ones of dmi_jtag_tap. The other sequential models and the memory
+    # capacity match 0.8.12. See the 0.5.0 release notes.
+    assert stats["flat_leaves"] == 190_302, "elaborated leaf count drifted"
+    assert stats["flat_sequential"] == 6_972, "sequential instance count drifted"
     assert stats["total_models"] == 320, "elaborated model count drifted"
-    assert stats["flat_register_bits"] == 28_462, "register state count drifted"
+    assert stats["flat_register_bits"] == 28_458, "register state count drifted"
     assert stats["flat_register_bits_unknown_instances"] == 0
     assert stats["flat_memory_instances"] == 30
     assert stats["flat_memory_bits"] == 6_348
-    assert stats["flat_register_bits"] + stats["flat_memory_bits"] == 34_810
+    assert stats["flat_register_bits"] + stats["flat_memory_bits"] == 34_806
 
     banner('Q: "Which modules resolve as blackboxes (undelivered hard '
            'macros), with allow_unknown_designs=True?"')

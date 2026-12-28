@@ -55,8 +55,8 @@ turns your design into something an agent can *navigate*:
 - 💡 **Recover design intent** — enum state names, struct/union fields, and
   parameter formulas that normally vanish when a design is elaborated.
 
-Requires **najaeda 0.8.12 or newer**. See the
-[0.4.0 release notes](https://github.com/keplertech/naja-scope/blob/main/docs/releases/0.4.0.md)
+Requires **najaeda 0.8.14 or newer**. See the
+[0.5.0 release notes](https://github.com/keplertech/naja-scope/blob/main/docs/releases/0.5.0.md)
 for test results and snapshot migration requirements.
 
 Works on **RTL and gate-level netlists** alike: load elaborated SystemVerilog
@@ -352,7 +352,10 @@ Once a design is loaded, your assistant can:
 - **Get drivers / loads** of a net — the real endpoints, across hierarchy;
   literal drivers preserve four-state `0` / `1` / `X` / `Z` values.
 - **Trace logic cones** (fan-in / fan-out) and see the register frontier.
-- **Get source** — the exact source lines behind any object.
+- **Get source** — the exact source lines behind any object, with the whole
+  assignment a cell was lowered from.
+- **Find source** — the reverse: what an RTL line became in the design.
+  `find_source(file="uart.sv", line=42)` returns cells, instances or signals.
 - **Get a module card** — ports, counts, clock/reset at a glance.
 - **Recover design intent** — state-machine names, struct fields, parameter
   expressions lost during elaboration.
@@ -368,7 +371,7 @@ RISC-V SoC — see [`examples/core_v_mcu_demo.sh`](examples/core_v_mcu_demo.sh))
 
 ## Optional browser schematic
 
-The schematic extra requires **naja-schematic >=0.6.3,<0.7**.
+The schematic extra requires **naja-schematic >=0.8.0,<0.9**.
 
 ```bash
 pip install "naja-scope[schematic]"
@@ -409,6 +412,8 @@ when the SystemVerilog AST is loaded. Set `trace_per_bit=True` on
 `{"instance_label": "both", "max_sinks": 16, "group_by": "role"}`.
 Labels can show `name`, `model` or `both`; excess sinks can be grouped by
 `model`, `hierarchy`, `role` or `pin`. Set `max_sinks=0` to draw every sink.
+Set `group_expressions` to `true` to draw the operators of one RTL expression
+as a single box, labelled with its source lines.
 Exports also accept `title`, `caption`, `legend` and `hide_ui_glyphs` inside
 `view_options`. Each export is a fresh drawing from its explicit targets and
 options; browser annotations and traces are independent.

@@ -260,3 +260,18 @@ Upstream CVA6 #3594 remains open with three comments. The separate
 `fpga_linux_cv32a6` target still fails on four instances of unsupported
 initialization at three source sites. See `docs/releases/0.4.0.md` for
 snapshot hashes, the OBI layout change and the CORE-V-MCU comparison.
+
+### 2026-12-28 recheck with published najaeda 0.8.14
+
+The 0.5.0 candidate requires najaeda 0.8.14 (engine `1f20874`) and optional
+naja-schematic 0.8.x. CVA6's latest release remains v5.3.0. The demo pins main
+`bc70d82da186048a64b95060fb22f388895a2909`; RV32 and RV64 tours, fresh
+snapshot reloads and all three regressions pass with unchanged goldens, also
+on a rebuilt v5.3.0 RV32 snapshot. #3594 is open with three comments.
+`fpga_linux_cv32a6` still fails on the same four instances.
+
+Skip najaeda 0.8.13: it rejected latched signals into automatic blackboxes, so
+CORE-V-MCU did not load (naja #745, fixed in 0.8.14). The CORE-V-MCU goldens
+were reviewed: four false `dmi_jtag_tap` latches are gone and mux glue shrinks;
+hierarchy, memories, blackboxes and clock endpoints are unchanged. See
+`docs/releases/0.5.0.md`. No publication was performed.

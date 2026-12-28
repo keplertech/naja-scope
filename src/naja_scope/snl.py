@@ -92,6 +92,10 @@ def find_design(name: str):
     return None
 
 
+def close_names(name: str, names, n: int = 8) -> List[str]:
+    return difflib.get_close_matches(name, sorted(names), n=n, cutoff=0.5)
+
+
 def suggest_designs(name: str, n: int = 8) -> List[str]:
     return difflib.get_close_matches(name, design_names(), n=n, cutoff=0.5)
 
@@ -160,6 +164,30 @@ def source_origins(obj) -> List[Loc]:
         if loc != primary and loc not in out:
             out.append(loc)
     return out
+
+
+def source_locs(obj) -> List[Loc]:
+    """Every source range of an object: declaration and origins, else legacy."""
+    decl, origins = _source_refs(obj)
+    locs = ([decl] if decl else []) + origins
+    if not locs:
+        legacy = _legacy_loc(obj)
+        locs = [legacy] if legacy else []
+    return locs
+
+
+def source_statement(obj) -> Optional[Tuple[str, Loc]]:
+    """(kind, range) of the whole statement an object was lowered from.
+
+    Najaeda records it for continuous (SystemVerilog) and concurrent (VHDL)
+    assignments. Origins point at the sub-expression of a single cell;
+    procedural logic has no statement."""
+    statement = obj.getSourceStatement() if obj is not None else None
+    if not statement:
+        return None
+    kind, reference = statement
+    loc = _norm(reference[0])
+    return (kind, loc) if loc else None
 
 
 def direction_str(direction) -> str:
@@ -356,6 +384,12 @@ def child_node(node: InstNode, segment: str) -> Optional[InstNode]:
     inst = instance_by_segment(node.design, segment)
     if inst is None:
         return None
+    return InstNode(node.names + (inst_segment(inst),), inst.getModel(), inst,
+                    naja.SNLPath(node.snlpath, inst))
+
+
+def instance_node(node: InstNode, inst) -> InstNode:
+    """The InstNode of a direct child, given its raw instance."""
     return InstNode(node.names + (inst_segment(inst),), inst.getModel(), inst,
                     naja.SNLPath(node.snlpath, inst))
 

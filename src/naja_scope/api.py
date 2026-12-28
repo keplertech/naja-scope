@@ -17,13 +17,13 @@ from . import cards as cards_mod
 from . import cone as cone_mod
 from . import connectivity
 from . import loader
-from . import snl, storage
+from . import snl, source_lookup, storage
 from .errors import ResolveError, ScopeError
 from .paging import clamp_limit, paginate
 from .resolve import (MAX_ORIGINS, Resolved, describe, resolve_path,
                       source_origins, source_range, source_ref, validate_path)
 from .session import SESSION
-from .source_index import read_source_lines
+from .source_index import SrcRange, read_source_lines
 from .runtime import serialized, design_mutation
 
 MAX_SOURCE_LINES = 120
@@ -499,6 +499,12 @@ def get_source(path: List[str], context_lines: int = DEFAULT_SOURCE_CONTEXT,
     extra = resolved.selection()
     if origins:
         extra["origins"] = [r.to_ref() for r in origins]
+    statement = None
+    if resolved.kind == "instance" and not resolved.obj.is_top:
+        found = snl.source_statement(resolved.obj.snl_instance)
+        if found:
+            statement = SrcRange.from_loc(found[1])
+            extra["statement"] = {"kind": found[0], "src": statement.to_ref()}
     if origin is not None:
         if not 0 <= origin < len(origins):
             return {"object": resolved.path, "path": resolved.path,
@@ -524,6 +530,10 @@ def get_source(path: List[str], context_lines: int = DEFAULT_SOURCE_CONTEXT,
     lines = read_source_lines(file_path)
     start = max(1, rng.line - context_lines)
     end = min(len(lines), rng.end_line + context_lines)
+    # A cell's range is often one operator of a longer assignment: show it all.
+    if statement and origin is None and statement.file == rng.file:
+        start = max(1, min(start, statement.line))
+        end = min(len(lines), max(end, statement.end_line))
     # Declaration-aware upward window: a net/term source range is a *declaration*
     # (e.g. `} state_q, state_d;`). When an inline `enum`/`struct`/`typedef` block
     # opens just above it, pull that block in so its members (FSM state names,
@@ -561,6 +571,33 @@ def get_source(path: List[str], context_lines: int = DEFAULT_SOURCE_CONTEXT,
         "text": "".join(selected),
         "truncated": truncated,
     }
+
+
+@serialized
+def find_source(file: str, line: int, end_line: Optional[int] = None,
+                scope: Optional[List[str]] = None, limit: Optional[int] = None,
+                cursor: Optional[str] = None) -> dict:
+    """Find what source lines became in the design; the reverse of get_source.
+
+    Example: find_source("uart.sv", 42, end_line=45, scope=["top", "u_uart"]).
+    """
+    if not isinstance(file, str) or not file:
+        raise ScopeError("file must be a non-empty source path.")
+    end_line = line if end_line is None else end_line
+    if type(line) is not int or type(end_line) is not int or not 1 <= line <= end_line:
+        raise ScopeError("Lines are 1-based integers, with line <= end_line.")
+    root = (SESSION.require_top() if scope is None else
+            resolve_path(SESSION, scope, kind="instance")[0].obj)
+    relation, total, records = source_lookup.find_source(SESSION, root, file, line, end_line)
+    page, envelope = paginate(records, limit=clamp_limit(limit, default=20), cursor=cursor)
+    out = {"file": file, "line": line, "end_line": end_line, "relation": relation,
+           "total": total, "matches": page, **envelope}
+    if relation is None:
+        out["note"] = ("The searched design has objects from this file, but none from "
+                       "these lines: the logic may be optimized away, inactive in this "
+                       "configuration, or the lines hold no elaborated construct. "
+                       "The top module itself has no instance.")
+    return out
 
 
 # -- summaries ---------------------------------------------------------------------

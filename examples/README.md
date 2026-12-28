@@ -146,9 +146,9 @@ From your AI assistant, in natural language:
 see naja-scope on something that actually needs it, [`cva6_demo.py`](cva6_demo.py)
 runs the same kind of tour against [CVA6](https://github.com/openhwgroup/cva6),
 a production RISC-V core. The demo pins upstream `main` revision
-`2c4f9f45a50b283fd0f7346afd67f18b42f6135d` (checked 2026-12-16), with
+`bc70d82da186048a64b95060fb22f388895a2909` (checked 2026-12-28), with
 its pinned submodules and the HPDcache patch required by CVA6's own
-`flows/repo_config/dependencies.yml`. The exact regression counts use najaeda 0.8.12.
+`flows/repo_config/dependencies.yml`. The exact regression counts use najaeda 0.8.14.
 
 ```sh
 ./examples/cva6_demo.sh
@@ -205,8 +205,8 @@ then checks all three cone/hierarchy regressions on those snapshots with
 remains `release` for the historical RV32 v5.3.0 cache.
 
 The separate FPGA target `fpga_linux_cv32a6` still fails on unsupported
-memory and register initialization in najaeda 0.8.12. See the
-[0.4.0 release notes](../docs/releases/0.4.0.md).
+memory and register initialization in najaeda 0.8.14. See the
+[0.5.0 release notes](../docs/releases/0.5.0.md).
 
 This is the same tour that runs in CI as a regression
 (`.github/workflows/cva6-demo.yml`) — MCP-only, no agent, so it's
@@ -251,8 +251,8 @@ pre-flattening step — in about 10 seconds, and shows:
   clock-gate/mux/inverter cells, ...) resolve as `AutoBlackBox` models instead
   of failing the load — matching naja core's own `core_v_mcu` regression case
   reference list exactly.
-- **Design scale** — 190,491 flattened leaf instances, 6,976 sequential
-  instances and 320 distinct elaborated module variants with najaeda 0.8.12,
+- **Design scale** — 190,302 flattened leaf instances, 6,972 sequential
+  instances and 320 distinct elaborated module variants with najaeda 0.8.14,
   in one `get_stats` call. Word-wide native primitives count as one instance.
 - **A clock net traced through renamed ports** — a `pulp_sync_wedge` CDC
   synchronizer buried six levels deep in the eFPGA subsystem has a `clk_i`
