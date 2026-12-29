@@ -156,6 +156,47 @@ def _driver_frontier(driver, add_frontier, add_port):
     return False
 
 
+def _selection(high, low):
+    return high if high == low else f"{high}:{low}"
+
+
+def _driver_traces(drivers):
+    """Export targets for driver pins, with adjacent bus bits as ranges."""
+    pins = {}
+    for obj, ids in drivers:
+        term = obj if ids is None else obj.getBitTerm()
+        path = ([snl.top_design().getName()] if ids is None
+                else snl.path_from_ids(ids)) + [snl.object_segment(term, "term")]
+        pins.setdefault(tuple(path), set()).add(seed.bit_index(term))
+    traces = []
+    for path, bits in pins.items():
+        if None in bits:
+            traces.append({"path": list(path)})
+            continue
+        runs = []
+        for bit in sorted(bits, reverse=True):
+            if runs and runs[-1][1] == bit + 1:
+                runs[-1][1] = bit
+            else:
+                runs.append([bit, bit])
+        traces += [{"path": list(path), "bit": _selection(*run)} for run in runs]
+    return traces, sum(map(len, pins.values()))
+
+
+def _next_step(resolved, drivers):
+    """How to draw this fan-in cone. Schematic targets are pins and ports, so
+    a net is drawn from the pins that drive it, which gives the same cone."""
+    from .schematic import trace_step
+    if resolved.kind == "net":
+        return trace_step(*_driver_traces(drivers))
+    target = {"path": resolved.path}
+    if resolved.bit_range is not None:
+        target["bit"] = _selection(*resolved.bit_range)
+    elif resolved.bit is not None:
+        target["bit"] = resolved.bit
+    return trace_step([target], len(resolved.bits()))
+
+
 def _pin_sort_key(label: str):
     name, _, rest = label.partition("[")
     return (name, int(rest[:-1]) if rest else -1)
@@ -267,6 +308,7 @@ def trace_cone(resolved: Resolved, session, direction: str,
             memberships[identity] = memberships.get(identity, 0) | seed_mask
 
     diagnostics = []
+    drivers = []
     want = "drivers" if direction == "fanin" else "loads"
     for index, (bit, info, recovery) in enumerate(
             seed.diagnose_bits(resolved, bits, want, session, fields)):
@@ -281,6 +323,7 @@ def trace_cone(resolved: Resolved, session, direction: str,
             starts = _seeds(resolved, bit, traverse_assigns=info["seed_status"] not in
                             ("no_drivers", "no_loads"))
         advanced = False
+        drivers += [driver for _occ, driver in starts if driver is not None]
         for occ, driver in starts:
             cone = naja.LogicCone(occ, cone_dir)
             if direction == "fanin" and driver is not None \
@@ -351,4 +394,8 @@ def trace_cone(resolved: Resolved, session, direction: str,
         attribution = _attribute(out["frontier"], memberships, [d["bit"] for d in diagnostics])
         out["bit_attribution"] = attribution
         out["truncated"] |= attribution["truncated"]
+    if direction == "fanin" and (flop_list or port_list or bb_list):
+        step = _next_step(resolved, drivers)
+        if step:
+            out["next_step"] = step
     return out

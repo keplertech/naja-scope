@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Send server instructions to MCP clients at initialize: which questions
+  naja-scope answers, how to load a design, and how to write paths.
+- When a path lookup fails and no name is close, end the error with a `find` or
+  `get_hierarchy` call to try.
+- Add `next_step` to `trace_cone` fan-in results: the `export_schematic`
+  arguments that draw the same cone, when naja-schematic is installed.
+
 ## 0.5.0
 
 - Require najaeda 0.8.14 or newer and, for the schematic extra,
