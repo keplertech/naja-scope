@@ -4,112 +4,71 @@
 
 [![PyPI version](https://img.shields.io/pypi/v/naja-scope.svg)](https://pypi.org/project/naja-scope/)
 [![Python versions](https://img.shields.io/pypi/pyversions/naja-scope.svg)](https://pypi.org/project/naja-scope/)
+[![CI](https://github.com/keplertech/naja-scope/actions/workflows/ci.yml/badge.svg)](https://github.com/keplertech/naja-scope/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/keplertech/naja-scope/blob/main/LICENSE)
+[![Glama quality](https://glama.ai/mcp/servers/keplertech/naja-scope/badges/score.svg)](https://glama.ai/mcp/servers/keplertech/naja-scope)
 [![Install in VS Code](https://raw.githubusercontent.com/keplertech/naja-scope/main/docs/images/badges/install-vscode.svg)](https://insiders.vscode.dev/redirect/mcp/install?name=naja-scope&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22naja-scope%22%5D%7D)
 [![Install in Cursor](https://raw.githubusercontent.com/keplertech/naja-scope/main/docs/images/badges/install-cursor.svg)](https://cursor.com/en/install-mcp?name=naja-scope&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJuYWphLXNjb3BlIl19)
 
-**Let your AI assistant explore SystemVerilog and VHDL designs — without pasting source code into the chat.**
-
-naja-scope is an [MCP](https://modelcontextprotocol.io) server that gives AI
-agents (Claude, and any MCP-compatible assistant) a precise, structured view of
-your elaborated SystemVerilog or VHDL design. Instead of dumping thousands of
-lines of RTL into the model's context, the agent asks targeted questions —
-*what drives this signal? what's inside this module? where does this net come
-from?* — and
-gets back small, exact answers with file-and-line references.
-
-Built on the [najaeda](https://github.com/najaeda/naja) netlist engine.
-
-> **On a 17-question [CVA6](https://github.com/openhwgroup/cva6) benchmark,
-> the same Claude Code agent scored 17/17 with naja-scope versus 10/17 with
-> grep/read source tools — in 77 turns instead of 123, processing about 5×
-> less input.** [How it was measured](https://github.com/keplertech/naja-scope#does-it-actually-help)
+**Ask your AI assistant about your chip design, from RTL to gate-level netlist, and get exact answers with `file:line` references.**
 
 ```sh
 claude mcp add naja-scope -- uvx naja-scope
 ```
 
-No separate install step: [`uvx`](https://docs.astral.sh/uv/) fetches naja-scope
-and najaeda from PyPI on first launch. The buttons above do the same for VS Code
-and Cursor. Prefer pip? See [Install](#install).
+`uvx` ([uv](https://docs.astral.sh/uv/)) downloads everything on first launch.
+The buttons above set up VS Code and Cursor. For ChatGPT, pip and other
+clients, see [client setup](https://github.com/keplertech/naja-scope/blob/main/docs/clients.md).
 
-See it in action: [demo recording](https://github.com/keplertech/naja-scope#naja-scope).
+![naja-scope demo: a real Claude Code session tracing drivers and a fan-in cone on a UART design, using only naja-scope tools](https://raw.githubusercontent.com/keplertech/naja-scope/main/docs/demo/naja-scope-demo.gif)
 
----
+## What it's for
 
-## Why
+`grep` sees text. naja-scope elaborates your design with the
+[najaeda](https://github.com/najaeda/naja) netlist engine and lets the agent
+query the result over [MCP](https://modelcontextprotocol.io).
 
-Large designs don't fit in a chat window. Pasting RTL is slow, expensive, and
-the model still can't reliably trace connectivity across hierarchy. naja-scope
-turns your design into something an agent can *navigate*:
+**"Which RTL does this flop in my netlist come from?"**
+Load a synthesized netlist with its Liberty library and trace it like RTL. In
+our UART example synthesized with Yosys, output `tx_o` is driven by a flop
+named `_182_`, and naja-scope traces it back to the `always_ff` block at
+`uart.sv:92-95`. RTL lines need Yosys `src` attributes.
+[Gate-level guide](https://github.com/keplertech/naja-scope/blob/main/docs/reference.md#gate-level-designs)
 
-- 🔎 **Trace connectivity** — find what drives or loads any signal, across
-  module boundaries.
-- 🌲 **Walk the hierarchy** — explore modules, instances, and ports on demand.
-- 🎯 **Jump to source** — every answer comes with `file:line` ranges, so the
-  agent can quote the exact RTL that matters.
-- 🧩 **Logic cones** — trace fan-in / fan-out combinational cones up to the
-  register boundary.
-- 💡 **Recover design intent** — enum state names, struct/union fields, and
-  parameter formulas that normally vanish when a design is elaborated.
+**"What really drives this signal?"**
+Follow drivers, loads and logic cones across module boundaries and renamed
+ports, back to the registers that matter.
 
-Requires **najaeda 0.8.14 or newer**. See the
-[0.5.0 release notes](https://github.com/keplertech/naja-scope/blob/main/docs/releases/0.5.0.md)
-for test results and snapshot migration requirements.
+**"What did my parameters and generates turn into?"**
+See the elaborated hierarchy, module variants, register and memory counts,
+FSM state names and resolved parameters.
 
-Works on **RTL and gate-level netlists** alike — load elaborated SystemVerilog
-or VHDL ([beta](#vhdl-beta)), or a post-synthesis structural Verilog netlist
-plus its Liberty standard-cell library (see
-[Gate-level designs](#gate-level-designs)). Any input — SystemVerilog, VHDL,
-netlist or Liberty — may be gzip-compressed, and power-aware netlists that
-connect Liberty `pg_pin` supplies by name load as-is.
+It reads SystemVerilog, Verilog, gate-level netlists and VHDL
+([beta](https://github.com/keplertech/naja-scope/blob/main/docs/reference.md#vhdl-beta)). It runs locally and sends the agent
+small answers instead of whole files. Your AI client still sees those answers,
+including any source lines it requests.
 
-`get_module_card` reports direct-child register bits and inferred RAM/ROM
-summaries: width, depth, capacity in bits, read/write port counts, and
-initialization status. Native memory interfaces also report `address_bits`
-and `reset_mode` (`none`, `async_low`, `async_high`, `sync_low`, or
-`sync_high`). It lists up to 12 memories, with `memories_truncated`
-when more exist; initialized memories include a 64-character `init_preview`
-and `init_truncated`. Address zero occupies the least-significant word.
+## Try it
 
-`get_stats` aggregates these counts below the selected instance using
-`flat_register_bits`, `flat_memory_instances`, `flat_rom_instances`,
-`flat_ram_instances`, and `flat_memory_bits`. Register bits count modeled
-flip-flop/latch states, including multibit Liberty banks; RAM capacity is
-separate. Sequential cells without a state model are counted in
-`register_bits_unknown_instances` (`flat_` in statistics), so known bit
-counts remain explicit lower bounds when that count is nonzero. Memories
-are recognized from native naja primitives; opaque memory macros are not
-assigned an inferred capacity.
+```sh
+git clone https://github.com/keplertech/naja-scope && cd naja-scope
+claude mcp add naja-scope -- uvx naja-scope
+claude "Load examples/uart.sv with top uart_top. What drives tx_o? Show me the RTL."
+```
 
-`get_content_hash()` returns a versioned SHA-256 of the top model and its
-descendants; pass `module="uart_tx"` to hash one elaborated model. Use it to
-compare loaded content across snapshot reloads or netlist edits. Compare only
-within the same `format_version`, and track `naja_git_hash` separately when
-primitive semantics matter. Names and IDs participate; source metadata and
-primitive definitions are excluded. This is not functional equivalence.
-Hashing is explicit because large hierarchies can take time.
+Then try your own design:
 
-Tools send compact JSON text alongside the same structured result.
-`get_stats()` returns summary counts with an empty `models` list; pass
-`limit=5` for model details, or use its `next_cursor` to start paging
-(cursor-only pages default to 25 models; maximum 200).
-`find`, `get_drivers`, and `get_loads` default to 20 entries, with explicit
-limits up to 200. Continue `find` with `next_cursor`; for endpoints, check
-`truncated` and increase `limit` or query an individual bus bit.
-Explicit large limits and deep hierarchy queries can still exceed client
-output caps. Record the naja-scope version when comparing benchmark token
-counts across these changes.
+> *"Load the files in `rtl/files.f` with top `my_top`, then show me everything
+> that drives `irq_o`."*
 
----
+The [examples](https://github.com/keplertech/naja-scope/blob/main/examples/) also cover a gate-level netlist, the
+[CVA6](https://github.com/openhwgroup/cva6) RISC-V core and the
+[CORE-V-MCU](https://github.com/openhwgroup/core-v-mcu) SoC.
 
 ## Does it actually help?
 
-naja-scope helps most when the answer exists in the elaborated design rather
-than in any single source file. In an initial 17-question run on the
-`cv32a6_imac_sv32` configuration of
-[CVA6](https://github.com/openhwgroup/cva6), the same Claude Code agent was
-tested with naja-scope and with source-search tools alone.
+On 17 questions about CVA6, the same Claude Code agent answered all 17 with
+naja-scope and 10 with source search, using about 5× less input.
 
 | Agent setup | Provider and models | Initial automated score | Turns | Input processed | Output tokens |
 |---|---|---:|---:|---:|---:|
@@ -125,242 +84,24 @@ answer directly:
 | Flattened register groups under `commit_stage_i` | **0**, in 3 turns | No answer at the turn limit |
 | Elaborated `hpdcache_mux` variants | **20**, in 3 turns | No answer at the turn limit |
 
-Source search remains the right tool for local textual questions. naja-scope
-adds the elaborated hierarchy, connectivity, lowered primitives, and generated
-or uniquified structures that are otherwise difficult to reconstruct.
+These figures are from June 2026. For local, textual questions, source search
+is still the right tool. See the [methodology](https://github.com/keplertech/naja-scope/blob/main/benchmarks/README.md) and
+[raw results](https://github.com/keplertech/naja-scope/blob/main/benchmarks/historical-cva6-20260628.json).
 
-See the [benchmark methodology and multi-model runner](https://github.com/keplertech/naja-scope/tree/main/benchmarks)
-and [historical result record](https://github.com/keplertech/naja-scope/blob/main/benchmarks/historical-cva6-20260628.json)
-for configuration, scoring, token accounting, and reproducibility details.
+## Learn more
 
----
+- [Reference](https://github.com/keplertech/naja-scope/blob/main/docs/reference.md): queries, gate-level, VHDL, result limits
+- [Browser schematic](https://github.com/keplertech/naja-scope/blob/main/docs/schematic.md): view and export schematics (optional)
+- [Client setup](https://github.com/keplertech/naja-scope/blob/main/docs/clients.md): Claude Code, ChatGPT, pip
+- [Release notes](https://github.com/keplertech/naja-scope/releases)
+- [Development](https://github.com/keplertech/naja-scope/blob/main/CONTRIBUTING.md)
 
-## Install
+Requires Python 3.10+ on Linux, macOS or Windows.
 
-```sh
-pip install naja-scope
-```
+## Feedback
 
-That's it — `najaeda` and the MCP runtime come along automatically.
+Did it fail on your design, or give a wrong answer?
+[Open an issue](https://github.com/keplertech/naja-scope/issues) or write to
+[contact@keplertech.io](mailto:contact@keplertech.io).
 
----
-
-## Connect it to Claude Code
-
-```sh
-claude mcp add naja-scope -- uvx naja-scope      # with uv, no install step
-claude mcp add naja-scope -- naja-scope-mcp      # after pip install naja-scope
-```
-
-Or add it to any MCP client's config:
-
-```json
-{
-  "mcpServers": {
-    "naja-scope": {
-      "command": "uvx",
-      "args": ["naja-scope"]
-    }
-  }
-}
-```
-
-(With a pip install, use `"command": "naja-scope-mcp"` and no `args`.)
-
-Then just ask your assistant to load a design and start exploring:
-
-> *"Load my UART design from `rtl/uart.sv` with top `uart_top`, then show me
-> everything that drives `tx_o`."*
-
-The agent loads the design once and answers follow-up questions instantly — no
-re-reading source, no giant pastes.
-
----
-
-## Connect it to ChatGPT
-
-ChatGPT connects to MCP servers over an **HTTP endpoint** (custom connectors /
-Developer mode), so run naja-scope as an HTTP server instead of stdio:
-
-```sh
-naja-scope-mcp --transport streamable-http --host 127.0.0.1 --port 8000
-```
-
-This serves MCP at `http://<host>:8000/mcp`. Expose that URL where ChatGPT can
-reach it (e.g. an `ngrok`/`cloudflared` tunnel for a local run), then in ChatGPT
-open **Settings → Connectors**, **add a custom connector**, and paste the URL
-(`https://<your-host>/mcp`). The HTTP server has no built-in auth — only expose
-it over a trusted tunnel.
-
----
-
-## Gate-level designs
-
-Already synthesized? Load the structural Verilog netlist together with the
-Liberty library that defines its standard cells, and navigate the gates the same
-way as RTL:
-
-> *"Load the Liberty library `pdk/stdcells.lib`, then the gate netlist
-> `build/top.v`, and tell me what cells `top` is built from and what drives
-> `data_out`."*
-
-Hierarchy, per-cell counts, drivers/loads, and logic cones all work on the
-netlist; cones stop at the sequential cells. `get_source` shows an object's
-line in the netlist, and for Yosys output `yosys_source_attributes=True` adds
-`origins` that `get_source(path, origin=0)` reads back in the RTL.
-
----
-
-## SystemVerilog time units
-
-For mixed RTL where only some modules declare a time unit, pass
-`default_timescale="1ns/1ps"` to `load_systemverilog`. It supplies a fallback
-for modules without a time unit and preserves explicit declarations. The
-setting survives snapshots and `load_intent` re-elaboration.
-
-## VHDL (beta)
-
-VHDL loading is available in beta. Call
-`load_vhdl(file=["pkg.vhd", "child.vhd", "top.vhd"], top="my_entity")` to
-explore its elaborated hierarchy and connectivity; the files may be listed in
-any order. A single path per call also works (load packages first);
-package-only files may return `top: null` until the top file is loaded. The
-frontend supports a restricted two-state RTL subset, and supported constructs
-may change. `get_source` reads VHDL entity, port,
-signal, instance and process origins, including after snapshot reloads.
-
-Designs that name their library, as in `library neorv32;`, need
-`library="neorv32"` on the load.
-
-Pass `intent=True` to `load_vhdl`, or call `load_intent` afterwards, to query
-`get_intent` for enum literals and their encodings, including FSM states held
-in record fields, generics, and symbolic ranges such as
-`WIDTH-1 downto 0`. Package members use `pkg::NAME`, and an instance's parameter
-list leaves them out. Query the signal rather than its inferred flop, and note
-that record fields report widths, not bit positions. Validated on the
-[NEORV32](https://github.com/stnolting/neorv32) SoC.
-
----
-
-## What you can ask
-
-All hierarchical paths use JSON lists of exact names, optionally starting
-with the top name. String paths are rejected. For example:
-
-```python
-resolve(path=["u_core", "d_in"], bit=0, kind="term")
-# {"matches": [{"path": ["top", "u_core", "d_in"], "bit": 0, "kind": "term", ...}], ...}
-resolve(path=["u_core", "d_in[0]"], kind="term")  # literal scalar name
-resolve(path=["a.b"])       # one instance named a.b
-resolve(path=["a", "b"])  # b inside a
-find(pattern=["**", "*state*"], kind="net")
-find(model_pattern="tc_sram_wrapper", leaf=True)
-get_model_inventory(limit=20)
-```
-
-Anonymous instances use a `#<id>` segment. Terms and nets also accept a final
-`#<id>` segment: `resolve(["top", "#0", "#1"], kind="term", bit=1)`
-selects bit 1 of term id 1 on instance id 0. Use the separate `bit` argument;
-`"#1[1]"` remains a literal name. Unnamed buses require a bit selection.
-Display labels `<pin #id>`, `<net #id>` and `<#id>` are never addresses.
-Connectivity endpoints include `pin_path` and `pin_bit` for continuing a walk.
-
-Each element is literal: no splitting, unescaping, or bracket parsing.
-Copy returned `path`, `bit`, and `kind` into `resolve` to select the same
-object. See [the path contract](https://github.com/keplertech/naja-scope/blob/main/docs/paths.md) for migration details.
-
-Once a design is loaded, your assistant can:
-
-- **Resolve** any signal or instance by an exact-name list (with
-  indexed did-you-mean suggestions).
-- **Find** objects design-wide by pattern.
-- **Show the hierarchy** of any module.
-- **Get drivers / loads** of a net — the real endpoints, across hierarchy;
-  literal drivers preserve four-state `0` / `1` / `X` / `Z` values.
-- **Trace logic cones** (fan-in / fan-out) and see the register frontier.
-- **Get source** — the exact source lines behind any object, with the whole
-  assignment a cell was lowered from.
-- **Find source** — the reverse: what an RTL line became in the design.
-  `find_source(file="uart.sv", line=42)` returns cells, instances or signals.
-- **Get a module card** — ports, counts, clock/reset at a glance.
-- **Recover design intent** — state-machine names, struct fields, parameter
-  expressions lost during elaboration.
-
----
-
-## Optional browser schematic
-
-The schematic extra requires **naja-schematic >=0.8.0,<0.9**.
-
-```bash
-pip install "naja-scope[schematic]"
-```
-
-Restart the MCP server after installation. Load a design as usual, then use:
-
-- `open_schematic(path=["top", "u_cpu"])`: returns a local browser URL and focuses
-  the instance. Omit `path` for the top. Anonymous `#id` instances are supported.
-- `annotate_schematic(items=[{"path": ["top", "u_cpu"], "message": "Check reset",
-  "severity": "warning"}])`: replaces the overlay. Use `kind="term"` with a
-  pin/port path to annotate that terminal, with `bit` to select a bus bit. Pass `items=[]` to clear. At most 200 annotations,
-  each with at most 2000 message characters.
-- `get_schematic_selection()`: returns the last clicked instance as a regular
-  naja-scope path, usable with source and hierarchy queries. For a module card,
-  pass the selection's `model` to `get_module_card`.
-- `show_schematic_net(path=["top", "u_cpu", "D"], bit=3, trace=True)`: draws the pin's
-  combinational fan-in cone back to flops, ports and blackboxes. With
-  `trace=False` (the default), draws just its net. Use `add=False` to clear the
-  drawing first, and `color="#ff8800"` to choose a trace color. Targets are
-  pin/port paths, with one bit selected for a bus; anonymous `#id` paths work.
-- `export_schematic(file="cone.svg", traces=[{"path": ["top", "u_cpu", "D"], "bit": 3}])`: renders
-  directly from the loaded design, without starting a browser. Use `.png`
-  for PNG (`scale=2` for twice the resolution). Combine `instances`, `nets`
-  and `traces` lists, up to 200 total targets. Instances draw boxes; nets and
-  traces take `{ "path": ["top", "u_cpu", "D"], "bit": 3 }` records.
-  Instances take lists such as `[["top", "u_cpu"]]`. The top has no box:
-  use its ports instead.
-  Returns the local file path, format and byte size; overwrites an existing
-  file. The renderer is included in supported platform wheels.
-
-Omit `bit` to draw a whole named bus. Use `bit="7:4"` for an inclusive
-range, or a final segment such as `request.header` for a packed member
-when the SystemVerilog AST is loaded. Set `trace_per_bit=True` on
-`export_schematic` to color each bit's fan-in separately.
-
-`open_schematic` and `export_schematic` accept `view_options`, for example
-`{"instance_label": "both", "max_sinks": 16, "group_by": "role"}`.
-Labels can show `name`, `model` or `both`; excess sinks can be grouped by
-`model`, `hierarchy`, `role` or `pin`. Set `max_sinks=0` to draw every sink.
-Set `group_expressions` to `true` to draw the operators of one RTL expression
-as a single box, labelled with its source lines.
-Exports also accept `title`, `caption`, `legend` and `hide_ui_glyphs` inside
-`view_options`. Each export is a fresh drawing from its explicit targets and
-options; browser annotations and traces are independent.
-
-The viewer shares the existing raw naja universe; it does not elaborate again.
-The server binds to loopback and returns a token-bearing URL. Open that URL on
-**the machine running the MCP server**; it is not a remote or embedded MCP UI.
-Treat the URL as access to the loaded design. Design loads/resets refresh open
-viewers and clear selection, focus and annotations. The browser server stops
-with naja-scope. Existing tools remain usable without the schematic extra.
-
----
-
-## Requirements
-
-- Python 3.10+
-- Works anywhere `najaeda` runs (Linux, macOS, Windows)
-
----
-
-## Support & contact
-
-- 🐛 **Found a bug or have a feature request?**
-  [Open an issue on GitHub →](https://github.com/keplertech/naja-scope/issues)
-- 📫 **Get in touch:** [contact@keplertech.io](mailto:contact@keplertech.io)
-
----
-
-## License
-
-Apache-2.0. See [LICENSE](https://github.com/keplertech/naja-scope/blob/main/LICENSE).
+Licensed under [Apache-2.0](https://github.com/keplertech/naja-scope/blob/main/LICENSE).

@@ -129,9 +129,9 @@ fan-in of u_ff1.D stops at cells: u_ff0, u_ff1 # trace_cone
 Two calls to load (`load_liberty`, then `load_verilog`), then the same
 `get_hierarchy` / `get_module_card` / `get_drivers` / `trace_cone` tools as on
 RTL. The flops are opaque library cells, so a fan-in cone stops at them as its
-cell (black-box) frontier. A gate netlist carries no SystemVerilog source info,
-so `get_source` has nothing to point at here — gate-level is about structure and
-connectivity. [`tests/test_examples_gate_level.py`](../tests/test_examples_gate_level.py)
+cell (black-box) frontier. `get_source` returns lines of the netlist itself; for
+Yosys output with `src` attributes, `load_verilog(..., yosys_source_attributes=True)`
+also exposes the RTL lines behind a cell. [`tests/test_examples_gate_level.py`](../tests/test_examples_gate_level.py)
 pins these answers.
 
 From your AI assistant, in natural language:
