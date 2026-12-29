@@ -87,6 +87,14 @@ def test_unknown_id_browses_the_parent(uart_session):
     assert ["uart_top", "u_tx"] in [c["path"] for c in result["root"]["children"]]
 
 
+@pytest.mark.parametrize("kind", [None, "instance", "term", "net"])
+@pytest.mark.parametrize("value", [2**31 - 1, 2**31, 2**32 - 1, 2**32])
+def test_very_large_id_is_not_found(uart_session, value, kind):
+    error = failed([f"#{value}"], kind=kind)
+    assert str(error) == (f"element 0 '#{value}' not found under ['uart_top']; "
+                          'try get_hierarchy(path=["uart_top"])')
+
+
 @pytest.mark.parametrize("segment", ["zzzz", "#99999"])
 def test_missing_pin_lists_the_pins_of_a_leaf(uart_session, segment):
     leaf = api.trace_cone(["u_tx", "state_n"], "fanin")["frontier"]["flops"][0]["path"]

@@ -6,6 +6,8 @@
   naja-scope answers, how to load a design, and how to write paths.
 - When a path lookup fails and no name is close, end the error with a `find` or
   `get_hierarchy` call to try.
+- Report `#<id>` segments from 2^31 up as not found instead of failing with an
+  internal error.
 - Add `next_step` to `trace_cone` fan-in results: the `export_schematic`
   arguments that draw the same cone, when naja-schematic is installed.
 
