@@ -3,8 +3,16 @@
 ## Claude Code and other stdio clients
 
 ```sh
-claude mcp add naja-scope -- uvx naja-scope      # with uv, no install step
-claude mcp add naja-scope -- naja-scope-mcp      # after pip install naja-scope
+claude mcp add naja-scope -- uvx --from "naja-scope[schematic]" naja-scope
+```
+
+This needs [uv](https://docs.astral.sh/uv/) and no install step. Alternatives:
+
+```sh
+# light install, without schematics
+claude mcp add naja-scope -- uvx naja-scope
+# after pip install "naja-scope[schematic]" (or naja-scope, without schematics)
+claude mcp add naja-scope -- naja-scope-mcp
 ```
 
 Or add it to any MCP client's config:
@@ -14,7 +22,7 @@ Or add it to any MCP client's config:
   "mcpServers": {
     "naja-scope": {
       "command": "uvx",
-      "args": ["naja-scope"]
+      "args": ["--from", "naja-scope[schematic]", "naja-scope"]
     }
   }
 }
