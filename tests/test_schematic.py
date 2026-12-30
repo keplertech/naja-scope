@@ -74,8 +74,12 @@ def test_optional_dependency_error(design, monkeypatch):
             raise ImportError("not installed")
         return original(name, *args, **kwargs)
     monkeypatch.setattr(builtins, "__import__", missing)
-    with pytest.raises(ScopeError, match="schematic"):
+    with pytest.raises(ScopeError) as error:
         api.open_schematic()
+    assert str(error.value) == (
+        'Schematic tools require naja-schematic>=0.9.0; '
+        'install "naja-scope[schematic]". With uvx, run the server as: '
+        'uvx --from "naja-scope[schematic]" naja-scope')
     assert api.get_schematic_selection() == {"selection": None, "url": None}
 
 

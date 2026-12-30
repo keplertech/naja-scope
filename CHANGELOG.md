@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Install naja-scope with its schematic extra in the documented Claude Code
+  command and the VS Code and Cursor links. `uvx naja-scope` stays available
+  as a lighter install without schematics.
+- When the schematic extra is missing, include the full `uvx` command in the
+  error.
+
 ## 0.6.0
 
 - Require najaeda 0.8.15 or newer and, for the schematic extra,

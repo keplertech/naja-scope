@@ -7,16 +7,17 @@
 [![CI](https://github.com/keplertech/naja-scope/actions/workflows/ci.yml/badge.svg)](https://github.com/keplertech/naja-scope/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/keplertech/naja-scope/blob/main/LICENSE)
 [![Glama quality](https://glama.ai/mcp/servers/keplertech/naja-scope/badges/score.svg)](https://glama.ai/mcp/servers/keplertech/naja-scope)
-[![Install in VS Code](https://raw.githubusercontent.com/keplertech/naja-scope/main/docs/images/badges/install-vscode.svg)](https://insiders.vscode.dev/redirect/mcp/install?name=naja-scope&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22naja-scope%22%5D%7D)
-[![Install in Cursor](https://raw.githubusercontent.com/keplertech/naja-scope/main/docs/images/badges/install-cursor.svg)](https://cursor.com/en/install-mcp?name=naja-scope&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJuYWphLXNjb3BlIl19)
+[![Install in VS Code](https://raw.githubusercontent.com/keplertech/naja-scope/main/docs/images/badges/install-vscode.svg)](https://insiders.vscode.dev/redirect/mcp/install?name=naja-scope&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22--from%22%2C%22naja-scope%5Bschematic%5D%22%2C%22naja-scope%22%5D%7D)
+[![Install in Cursor](https://raw.githubusercontent.com/keplertech/naja-scope/main/docs/images/badges/install-cursor.svg)](https://cursor.com/en/install-mcp?name=naja-scope&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLWZyb20iLCJuYWphLXNjb3BlW3NjaGVtYXRpY10iLCJuYWphLXNjb3BlIl19)
 
 **Ask your AI assistant about your chip design, from RTL to gate-level netlist, and get exact answers with `file:line` references.**
 
 ```sh
-claude mcp add naja-scope -- uvx naja-scope
+claude mcp add naja-scope -- uvx --from "naja-scope[schematic]" naja-scope
 ```
 
 `uvx` ([uv](https://docs.astral.sh/uv/)) downloads everything on first launch.
+For a lighter install without schematics, use `uvx naja-scope` instead.
 The buttons above set up VS Code and Cursor. For ChatGPT, pip and other
 clients, see [client setup](https://github.com/keplertech/naja-scope/blob/main/docs/clients.md).
 
@@ -52,7 +53,7 @@ including any source lines it requests.
 
 ```sh
 git clone https://github.com/keplertech/naja-scope && cd naja-scope
-claude mcp add naja-scope -- uvx naja-scope
+claude mcp add naja-scope -- uvx --from "naja-scope[schematic]" naja-scope
 claude "Load examples/uart.sv with top uart_top. What drives tx_o? Show me the RTL."
 ```
 
@@ -87,6 +88,15 @@ answer directly:
 These figures are from June 2026. For local, textual questions, source search
 is still the right tool. See the [methodology](https://github.com/keplertech/naja-scope/blob/main/benchmarks/README.md) and
 [raw results](https://github.com/keplertech/naja-scope/blob/main/benchmarks/historical-cva6-20260628.json).
+
+## Related tools
+
+- [najaeda](https://github.com/keplertech/naja): the netlist engine under
+  naja-scope. Use its Python API to script your own analyses or edit a design;
+  naja-scope only reads it.
+- [naja-schematic](https://github.com/keplertech/naja-schematic): the schematic
+  viewer behind naja-scope's schematic tools. It also works on its own with
+  najaeda, in a notebook or a browser.
 
 ## Learn more
 

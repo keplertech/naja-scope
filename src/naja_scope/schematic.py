@@ -52,7 +52,9 @@ def _package():
             raise ImportError("naja-schematic is too old")
     except ImportError as exc:
         raise ScopeError('Schematic tools require naja-schematic>=0.9.0; '
-                         'install "naja-scope[schematic]".') from exc
+                         'install "naja-scope[schematic]". With uvx, run the '
+                         'server as: uvx --from "naja-scope[schematic]" '
+                         'naja-scope') from exc
     return naja_schematic
 
 

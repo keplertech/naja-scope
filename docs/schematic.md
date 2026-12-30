@@ -2,6 +2,14 @@
 
 The schematic extra requires **naja-schematic >=0.9.0,<0.10**.
 
+With `uvx`, include the extra in the server command:
+
+```bash
+claude mcp add naja-scope -- uvx --from "naja-scope[schematic]" naja-scope
+```
+
+With pip:
+
 ```bash
 pip install "naja-scope[schematic]"
 ```
