@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
+- Require najaeda 0.8.15 or newer and, for the schematic extra,
+  naja-schematic >=0.9.0,<0.10. Rebuild snapshots made with older releases.
 - Send server instructions to MCP clients at initialize: which questions
   naja-scope answers, how to load a design, and how to write paths.
 - When a path lookup fails and no name is close, end the error with a `find` or

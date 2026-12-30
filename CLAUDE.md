@@ -275,3 +275,14 @@ CORE-V-MCU did not load (naja #745, fixed in 0.8.14). The CORE-V-MCU goldens
 were reviewed: four false `dmi_jtag_tap` latches are gone and mux glue shrinks;
 hierarchy, memories, blackboxes and clock endpoints are unchanged. See
 `docs/releases/0.5.0.md`. No publication was performed.
+
+### 2026-12-30 recheck with published najaeda 0.8.15
+
+The 0.6.0 candidate requires najaeda 0.8.15 (engine `08b65e2`) and optional
+naja-schematic 0.9.x. CVA6's latest release remains v5.3.0. The demo pins main
+`541477d510c1ac0ae8b122874075662961a4c50e`; RV32 and RV64 tours, fresh
+snapshot reloads and all three regressions pass with unchanged goldens, also
+on a rebuilt v5.3.0 RV32 snapshot, whose content hash matches 0.8.14's.
+#3594 is open with three comments. `fpga_linux_cv32a6` still fails on the same
+four instances. CORE-V-MCU counts are unchanged. See `docs/releases/0.6.0.md`.
+No publication was performed.
