@@ -1,6 +1,6 @@
 # Optional browser schematic
 
-The schematic extra requires **naja-schematic >=0.8.0,<0.9**.
+The schematic extra requires **naja-schematic >=0.9.0,<0.10**.
 
 ```bash
 pip install "naja-scope[schematic]"
