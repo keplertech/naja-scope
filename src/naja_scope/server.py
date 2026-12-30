@@ -41,7 +41,23 @@ class CompactFastMCP(FastMCP):
         return result
 
 
-mcp = CompactFastMCP("naja-scope")
+# Sent to every client at initialize; keep it within 900 characters.
+INSTRUCTIONS = (
+    "Answers structural questions about an elaborated SystemVerilog, VHDL (beta) "
+    "or gate-level Verilog design: hierarchy, drivers, loads, fan-in/fan-out "
+    "cones, instance counts, elaborated parameters, and the source lines behind "
+    "an object. Use it when the answer depends on elaboration or crosses module "
+    "boundaries. Use text search for comments, macros or a string in one file.\n"
+    "Start with status; if no design is loaded, call load_systemverilog, "
+    "load_vhdl, load_snapshot, or load_verilog (after load_liberty or "
+    "load_primitives). Use find when you do not know the exact path. Paths are "
+    'lists of names, for example ["top","u_core","clk"].\n'
+    "Designs are not edited here: use the najaeda Python package for edits. To "
+    "show a result to a person, use export_schematic (needs "
+    "naja-scope[schematic])."
+)
+
+mcp = CompactFastMCP("naja-scope", instructions=INSTRUCTIONS)
 
 
 # MCP annotations complement the descriptions with machine-readable safety
@@ -644,7 +660,8 @@ def trace_cone(
     queries when available.
     `cross_hierarchy` groups the flop frontier by top-level submodule and, under
     outside_root_subtree, names the frontier registers that live OUTSIDE the
-    cone root's own subtree (the cross-hierarchy answer) — read it directly."""
+    cone root's own subtree (the cross-hierarchy answer) — read it directly.
+    Fan-in results may give `next_step`, a call that draws the cone; add `file`."""
     return api.trace_cone(path, direction, max_frontier, bit=bit, kind=kind,
                           attribute_bits=attribute_bits)
 

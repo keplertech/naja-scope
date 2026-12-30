@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 import re
 from typing import List, Optional
 
@@ -151,6 +152,25 @@ def _suggest(segment: str, node: snl.InstNode) -> List[str]:
     return close[:8]
 
 
+def _glob_literal(name: str) -> str:
+    """Escape a literal name for find's per-element fnmatch patterns."""
+    return re.sub(r"([*?[])", r"[\1]", name)
+
+
+def _next_step(segment: str, node: snl.InstNode) -> str:
+    """The call to try when no name at this level is close to segment."""
+    def call(tool, argument, value):
+        return f"{tool}({argument}={json.dumps(value, ensure_ascii=False)})"
+
+    if node.is_leaf():
+        # Nothing below a leaf but its pins and nets.
+        return call("find", "pattern", [_glob_literal(n) for n in node.path] + ["*"])
+    if re.fullmatch(r"#+[0-9]+", segment):
+        # Ids are local to one parent, so searching for one elsewhere is useless.
+        return call("get_hierarchy", "path", node.path)
+    return call("find", "pattern", ["**", f"*{_glob_literal(segment)}*"])
+
+
 def _select(node, name, kind, obj, bounds, member=None):
     path = node.path + [name]
     if bounds is None:
@@ -254,4 +274,6 @@ def resolve_path(session, path: List[str], kind: Optional[str] = None,
         elif child is not None:
             node = child
             continue
-        raise ResolveError(path, index, node.path, _suggest(name, node))
+        suggestions = _suggest(name, node)
+        raise ResolveError(path, index, node.path, suggestions,
+                           None if suggestions else _next_step(name, node))

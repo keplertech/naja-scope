@@ -34,7 +34,14 @@ to avoid a literal name collision. Unknown ids report the failing element.
 Display labels `<pin #id>`, `<net #id>`, and `<#id>` are never parsed as paths.
 
 Missing names report the original zero-based element index, its value,
-the exact parent path, and close names visible at that level.
+the exact parent path, and close names visible at that level. When no name is
+close, the message ends with a call to try instead:
+
+| Failed element | Suggested call |
+| --- | --- |
+| A name | `find(pattern=["**", "*name*"])`, with glob characters escaped |
+| An `#<id>` segment | `get_hierarchy(path=<parent path>)`, since ids are local to one parent |
+| Anything below a leaf | `find(pattern=[<parent path>, "*"])`, which lists the leaf's pins |
 
 ## Packed members and bit attribution
 
@@ -60,6 +67,21 @@ The map includes up to 2,000 pairs on the listed frontier. `pair_total`
 counts all distinct pairs, including entries omitted by `max_frontier`.
 `pair_count` counts returned pairs and `truncated` indicates omissions.
 Node counts and counts by node kind sum the individual seed-bit cones.
+
+## Drawing a fan-in cone
+
+A `trace_cone` fan-in result that reaches at least one endpoint includes
+`next_step`, the call that draws the same cone:
+
+```json
+{"tool": "export_schematic",
+ "arguments": {"traces": [{"path": ["top", "u_core", "D"], "bit": "3:0"}]}}
+```
+
+Add a `file` ending in `.svg` or `.png`. Schematic targets are pins and ports,
+so the cone of a net lists the pins that drive it. The field is absent when
+naja-schematic 0.8.0 or newer is not installed, when the target exceeds the
+200-bit export limit, or when the field would reach 300 characters.
 
 ## Search
 

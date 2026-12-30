@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import atexit
+import json
 import re
+from importlib import metadata
 from pathlib import Path
 
 from . import snl
@@ -14,7 +16,30 @@ from .session import SESSION
 
 MAX_ANNOTATIONS = 200
 MAX_TARGET_BITS = 200
+MAX_NEXT_STEP_CHARS = 300
+MIN_VERSION = (0, 8, 0)
 _viewer = None
+
+
+def _version(text):
+    return tuple(int(n) for n in text.split(".")[:3])
+
+
+def _available():
+    """Whether a supported naja-schematic is installed, without importing it."""
+    try:
+        return _version(metadata.version("naja-schematic")) >= MIN_VERSION
+    except (metadata.PackageNotFoundError, ValueError):
+        return False
+
+
+def trace_step(traces, width):
+    """The export_schematic call drawing these fan-in traces, or None."""
+    if not traces or width > MAX_TARGET_BITS or not _available():
+        return None
+    step = {"tool": "export_schematic", "arguments": {"traces": traces}}
+    text = json.dumps(step, ensure_ascii=False, separators=(",", ":"))
+    return step if len(text) < MAX_NEXT_STEP_CHARS else None
 
 
 def _package():
@@ -23,8 +48,7 @@ def _package():
         # Import the required public entry points so older installations get
         # the same actionable error as a missing optional dependency.
         from naja_schematic import ViewerServer, export_svg, export_png
-        version = tuple(int(n) for n in naja_schematic.__version__.split(".")[:3])
-        if version < (0, 8, 0):
+        if _version(naja_schematic.__version__) < MIN_VERSION:
             raise ImportError("naja-schematic is too old")
     except ImportError as exc:
         raise ScopeError('Schematic tools require naja-schematic>=0.8.0; '

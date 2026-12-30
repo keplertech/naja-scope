@@ -31,13 +31,15 @@ class NoDesignError(ScopeError):
 
 
 class ResolveError(ScopeError):
-    """Path resolution failure with did-you-mean candidates."""
+    """Path resolution failure with did-you-mean candidates, or a call to try."""
 
-    def __init__(self, path, index, parent, suggestions=None):
+    def __init__(self, path, index, parent, suggestions=None, next_step=None):
         value = path[index]
         msg = f"element {index} {value!r} not found under {parent!r}"
         if suggestions:
             msg += "; did you mean " + ", ".join(repr(s) for s in suggestions) + "?"
+        elif next_step:
+            msg += f"; try {next_step}"
         super().__init__(msg, suggestions)
         self.path = path
         self.failed_segment = value
