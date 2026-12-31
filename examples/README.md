@@ -146,9 +146,9 @@ From your AI assistant, in natural language:
 see naja-scope on something that actually needs it, [`cva6_demo.py`](cva6_demo.py)
 runs the same kind of tour against [CVA6](https://github.com/openhwgroup/cva6),
 a production RISC-V core. The demo pins upstream `main` revision
-`541477d510c1ac0ae8b122874075662961a4c50e` (checked 2026-12-30), with
+`2e664004967bc330dc93182ad428fe796c4d38f9` (checked 2026-12-31), with
 its pinned submodules and the HPDcache patch required by CVA6's own
-`flows/repo_config/dependencies.yml`. The exact regression counts use najaeda 0.8.15.
+`flows/repo_config/dependencies.yml`. The exact regression counts use najaeda 0.8.16.
 
 ```sh
 ./examples/cva6_demo.sh
@@ -204,9 +204,9 @@ then checks all three cone/hierarchy regressions on those snapshots with
 `NAJA_SCOPE_CVA6_SNAPSHOT=/path/to/new-snapshot`. The default test layout
 remains `release` for the historical RV32 v5.3.0 cache.
 
-The separate FPGA target `fpga_linux_cv32a6` still fails on unsupported
-memory and register initialization in najaeda 0.8.15. See the
-[0.6.0 release notes](../docs/releases/0.6.0.md).
+The separate FPGA target `fpga_linux_cv32a6` elaborates since najaeda 0.8.16.
+CI does not run it. See the
+[0.7.0 release notes](../docs/releases/0.7.0.md).
 
 This is the same tour that runs in CI as a regression
 (`.github/workflows/cva6-demo.yml`) — MCP-only, no agent, so it's
@@ -252,7 +252,7 @@ pre-flattening step — in about 10 seconds, and shows:
   of failing the load — matching naja core's own `core_v_mcu` regression case
   reference list exactly.
 - **Design scale** — 190,302 flattened leaf instances, 6,972 sequential
-  instances and 320 distinct elaborated module variants with najaeda 0.8.15,
+  instances and 320 distinct elaborated module variants with najaeda 0.8.16,
   in one `get_stats` call. Word-wide native primitives count as one instance.
 - **A clock net traced through renamed ports** — a `pulp_sync_wedge` CDC
   synchronizer buried six levels deep in the eFPGA subsystem has a `clk_i`

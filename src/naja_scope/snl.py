@@ -250,10 +250,7 @@ def object_by_segment(design, segment: str, kind: str):
         if value >= 2**32:
             return None
         getter_id = design.getTermByID if kind == "term" else design.getNetByID
-        try:
-            obj = getter_id(value)
-        except RuntimeError:  # the raw binding rejects ids from 2**31 up
-            return None
+        obj = getter_id(value)
         if obj is not None and (segment == f"#{value}" or object_segment(obj, kind) == segment):
             return obj
     return None

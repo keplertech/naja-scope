@@ -135,7 +135,7 @@ def cones(tmp_path):
 
 @pytest.fixture
 def installed(monkeypatch):
-    monkeypatch.setattr(metadata, "version", lambda name: "0.9.0")
+    monkeypatch.setattr(metadata, "version", lambda name: "0.10.0")
 
 
 def test_next_step_repeats_the_selection(cones, installed):
