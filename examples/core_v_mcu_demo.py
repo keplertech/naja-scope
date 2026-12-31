@@ -86,8 +86,8 @@ def main():
     print(f"  sequential instances    : {stats['flat_sequential']:,}")
     print(f"  modeled register bits   : {stats['flat_register_bits']:,}")
     print(f"  distinct model variants : {stats['total_models']}")
-    # najaeda 0.8.14 and 0.8.15 keep the 384 latch bits of tpram_wrap and drop
-    # the four false ones of dmi_jtag_tap. The other sequential models and the
+    # najaeda 0.8.14 to 0.8.16 keep the 384 latch bits of tpram_wrap and drop the
+    # four false ones of dmi_jtag_tap. The other sequential models and the
     # memory capacity match 0.8.12. See the 0.5.0 release notes.
     assert stats["flat_leaves"] == 190_302, "elaborated leaf count drifted"
     assert stats["flat_sequential"] == 6_972, "sequential instance count drifted"

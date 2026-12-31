@@ -17,7 +17,7 @@ from .session import SESSION
 MAX_ANNOTATIONS = 200
 MAX_TARGET_BITS = 200
 MAX_NEXT_STEP_CHARS = 300
-MIN_VERSION = (0, 9, 0)
+MIN_VERSION = (0, 10, 0)
 _viewer = None
 
 
@@ -51,7 +51,7 @@ def _package():
         if _version(naja_schematic.__version__) < MIN_VERSION:
             raise ImportError("naja-schematic is too old")
     except ImportError as exc:
-        raise ScopeError('Schematic tools require naja-schematic>=0.9.0; '
+        raise ScopeError('Schematic tools require naja-schematic>=0.10.0; '
                          'install "naja-scope[schematic]". With uvx, run the '
                          'server as: uvx --from "naja-scope[schematic]" '
                          'naja-scope') from exc

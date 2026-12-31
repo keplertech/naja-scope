@@ -80,7 +80,7 @@ A `trace_cone` fan-in result that reaches at least one endpoint includes
 
 Add a `file` ending in `.svg` or `.png`. Schematic targets are pins and ports,
 so the cone of a net lists the pins that drive it. The field is absent when
-naja-schematic 0.9.0 or newer is not installed, when the target exceeds the
+naja-schematic 0.10.0 or newer is not installed, when the target exceeds the
 200-bit export limit, or when the field would reach 300 characters.
 
 ## Search

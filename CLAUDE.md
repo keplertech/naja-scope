@@ -286,3 +286,16 @@ on a rebuilt v5.3.0 RV32 snapshot, whose content hash matches 0.8.14's.
 #3594 is open with three comments. `fpga_linux_cv32a6` still fails on the same
 four instances. CORE-V-MCU counts are unchanged. See `docs/releases/0.6.0.md`.
 No publication was performed.
+
+### 2026-12-31 recheck with published najaeda 0.8.16
+
+The 0.7.0 candidate requires najaeda 0.8.16 (engine `f97f82c`) and optional
+naja-schematic 0.10.x. CVA6's latest release remains v5.3.0. The demo pins main
+`2e664004967bc330dc93182ad428fe796c4d38f9`; RV32 and RV64 tours, fresh
+snapshot reloads and all three regressions pass with unchanged goldens, also
+on a rebuilt v5.3.0 RV32 snapshot, whose content hash matches 0.8.15's.
+#3594 is open with three comments. `fpga_linux_cv32a6` now elaborates with no
+unsupported elements and its snapshot reloads; it has no goldens and is not in
+CI. CORE-V-MCU counts are unchanged. The first LogicCone on CVA6 still takes
+minutes (naja #763, open). See `docs/releases/0.7.0.md`.
+No publication was performed.

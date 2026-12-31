@@ -30,12 +30,12 @@ classifiers = [
     "Topic :: Software Development :: Libraries",
 ]
 dependencies = [
-    "najaeda>=0.8.15",
+    "najaeda>=0.8.16",
     "mcp>=1.28,<2",
 ]
 
 [project.optional-dependencies]
-schematic = ["naja-schematic>=0.9.0,<0.10"]
+schematic = ["naja-schematic>=0.10.0,<0.11"]
 
 [project.urls]
 Homepage = "https://github.com/keplertech/naja-scope"

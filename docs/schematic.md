@@ -1,6 +1,6 @@
 # Optional browser schematic
 
-The schematic extra requires **naja-schematic >=0.9.0,<0.10**.
+The schematic extra requires **naja-schematic >=0.10.0,<0.11**.
 
 With `uvx`, include the extra in the server command:
 
