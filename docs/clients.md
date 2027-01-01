@@ -15,7 +15,22 @@ claude mcp add naja-scope -- uvx naja-scope
 claude mcp add naja-scope -- naja-scope-mcp
 ```
 
-Or add it to any MCP client's config:
+### Claude Code plugin
+
+Instead of `claude mcp add`, you can install the plugin. It sets up the same
+server, with schematics, and adds a short skill on when and how to use it. It
+also needs uv.
+
+```sh
+claude plugin install naja-scope --marketplace keplertech/naja-scope
+```
+
+Choose the plugin or `claude mcp add`, not both. To switch to the plugin, first
+run `claude mcp remove naja-scope`.
+
+### Other stdio clients
+
+Add it to any MCP client's config:
 
 ```json
 {

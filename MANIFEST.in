@@ -4,5 +4,7 @@ graft tests
 graft benchmarks
 graft docs/releases
 include server.json
+graft .claude-plugin
+graft plugins
 include ci/repro_dynamic_packed_write.py
 global-exclude __pycache__ *.py[cod]

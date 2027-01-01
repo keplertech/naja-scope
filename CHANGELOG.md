@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Add a Claude Code plugin that installs naja-scope with its schematic extra and
+  a short skill:
+  `claude plugin install naja-scope --marketplace keplertech/naja-scope`. Use it
+  instead of `claude mcp add`, not with it.
+
 ## 0.7.0
 
 - Require najaeda 0.8.16 or newer and, for the schematic extra,

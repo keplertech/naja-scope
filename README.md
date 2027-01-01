@@ -18,6 +18,14 @@ claude mcp add naja-scope -- uvx --from "naja-scope[schematic]" naja-scope
 
 `uvx` ([uv](https://docs.astral.sh/uv/)) downloads everything on first launch.
 For a lighter install without schematics, use `uvx naja-scope` instead.
+
+Alternatively, install the Claude Code plugin, which sets up the same server and
+adds a short skill. Choose one of the two, not both:
+
+```sh
+claude plugin install naja-scope --marketplace keplertech/naja-scope
+```
+
 The buttons above set up VS Code and Cursor. For ChatGPT, pip and other
 clients, see [client setup](docs/clients.md).
 
@@ -56,6 +64,8 @@ git clone https://github.com/keplertech/naja-scope && cd naja-scope
 claude mcp add naja-scope -- uvx --from "naja-scope[schematic]" naja-scope
 claude "Load examples/uart.sv with top uart_top. What drives tx_o? Show me the RTL."
 ```
+
+If you installed the plugin, skip the `claude mcp add` line.
 
 Then try your own design:
 

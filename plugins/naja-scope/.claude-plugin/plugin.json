@@ -1,0 +1,12 @@
+{
+  "name": "naja-scope",
+  "version": "0.1.0",
+  "description": "Query elaborated SystemVerilog, VHDL (beta) and gate-level Verilog designs: drivers, loads, logic cones, hierarchy, parameters, source lines and schematics.",
+  "author": {
+    "name": "Kepler Technologies",
+    "email": "contact@keplertech.io"
+  },
+  "homepage": "https://github.com/keplertech/naja-scope",
+  "repository": "https://github.com/keplertech/naja-scope",
+  "license": "Apache-2.0"
+}
