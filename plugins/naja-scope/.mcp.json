@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "naja-scope": {
+      "command": "uvx",
+      "args": ["--from", "naja-scope[schematic]", "naja-scope"]
+    }
+  }
+}

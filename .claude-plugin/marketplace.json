@@ -1,0 +1,15 @@
+{
+  "name": "keplertech",
+  "description": "Kepler Technologies plugins for hardware design.",
+  "owner": {
+    "name": "Kepler Technologies",
+    "email": "contact@keplertech.io"
+  },
+  "plugins": [
+    {
+      "name": "naja-scope",
+      "source": "./plugins/naja-scope",
+      "description": "Query elaborated SystemVerilog, VHDL (beta) and gate-level Verilog designs: drivers, loads, logic cones, hierarchy, parameters, source lines and schematics."
+    }
+  ]
+}
